@@ -39,6 +39,7 @@
 
     <color name="capsule_background">#1FFFFFFF</color>
     <color name="capsule_ripple">#33FFFFFF</color>
+    <color name="control_tonal_strong">#2EFFFFFF</color>
     <color name="button_ripple">#33000000</color>
 
     <color name="accent_primary">#FFFFFFFF</color>

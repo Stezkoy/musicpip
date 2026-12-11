@@ -9,6 +9,7 @@ data class AppSettings(
     val backgroundLighten: Int = 100,
     val pillSizeDp: Int = 72,
     val likeSizeDp: Int = 48,
+    val controlStyle: ControlStyle = ControlStyle.SOLID,
     val titleTextSizeSp: Int = 26,
     val artistTextSizeSp: Int = 16,
     val autoCheckUpdates: Boolean = true
@@ -56,6 +57,7 @@ object SettingsStore {
     private const val KEY_PILL_SIZE = "settings_pill_size"
     private const val LEGACY_KEY_PLAY_SIZE = "settings_play_size"
     private const val KEY_LIKE_SIZE = "settings_like_size"
+    private const val KEY_CONTROL_STYLE = "settings_control_style"
     private const val KEY_TITLE_SIZE = "settings_title_size"
     private const val KEY_ARTIST_SIZE = "settings_artist_size"
     private const val KEY_AUTO_UPDATE = "settings_auto_update"
@@ -77,6 +79,9 @@ object SettingsStore {
             ).coerceIn(AppSettings.PILL_MIN, AppSettings.PILL_MAX),
             likeSizeDp = prefs.getInt(KEY_LIKE_SIZE, AppSettings.LIKE_DEFAULT)
                 .coerceIn(AppSettings.LIKE_MIN, AppSettings.LIKE_MAX),
+            controlStyle = ControlStyle.fromPref(
+                prefs.getString(KEY_CONTROL_STYLE, null)
+            ),
             titleTextSizeSp = prefs.getInt(KEY_TITLE_SIZE, AppSettings.TITLE_DEFAULT)
                 .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX),
             artistTextSizeSp = prefs.getInt(KEY_ARTIST_SIZE, AppSettings.ARTIST_DEFAULT)
@@ -114,6 +119,7 @@ object SettingsStore {
                 KEY_LIKE_SIZE,
                 settings.likeSizeDp.coerceIn(AppSettings.LIKE_MIN, AppSettings.LIKE_MAX)
             )
+            .putString(KEY_CONTROL_STYLE, settings.controlStyle.prefValue)
             .putInt(
                 KEY_TITLE_SIZE,
                 settings.titleTextSizeSp.coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX)

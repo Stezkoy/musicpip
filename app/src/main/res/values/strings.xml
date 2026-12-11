@@ -59,6 +59,12 @@
     <string name="settings_dim">Background dim</string>
     <string name="settings_lighten">Background lighten</string>
     <string name="settings_controls">Controls</string>
+    <string name="settings_control_style">Button style</string>
+    <string name="control_style_solid">Solid</string>
+    <string name="control_style_tonal">Tonal</string>
+    <string name="control_style_pill">Pill</string>
+    <string name="control_style_flat">Flat</string>
+    <string name="control_style_squircle">Squircle</string>
     <string name="settings_pill_size">Control bar</string>
     <string name="settings_like_size">Heart</string>
     <string name="settings_reset">Reset settings</string>

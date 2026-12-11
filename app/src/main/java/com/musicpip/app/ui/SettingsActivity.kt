@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import com.musicpip.app.BuildConfig
 import com.musicpip.app.R
 import com.musicpip.app.data.AppSettings
+import com.musicpip.app.data.ControlStyle
 import com.musicpip.app.data.SettingsStore
 import com.musicpip.app.data.UpdateCheckResult
 import com.musicpip.app.data.UpdateChecker
@@ -117,6 +118,9 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.autoUpdateSwitch.setOnCheckedChangeListener { _, _ -> save() }
         binding.checkUpdatesButton.setOnClickListener { checkForUpdates() }
+        binding.controlStyleGroup.setOnCheckedStateChangeListener { _, _ ->
+            if (!bindingValues) save()
+        }
     }
 
     private fun bind(settings: AppSettings) {
@@ -130,6 +134,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.titleSizeSlider.value = settings.titleTextSizeSp.toFloat()
         binding.artistSizeSlider.value = settings.artistTextSizeSp.toFloat()
         binding.autoUpdateSwitch.isChecked = settings.autoCheckUpdates
+        binding.controlStyleGroup.check(styleChipId(settings.controlStyle))
         binding.updateStatus.text = getString(
             R.string.settings_current_version,
             BuildConfig.VERSION_NAME
@@ -152,6 +157,7 @@ class SettingsActivity : AppCompatActivity() {
                 .coerceIn(AppSettings.PILL_MIN, AppSettings.PILL_MAX),
             likeSizeDp = binding.likeSizeSlider.value.roundToInt()
                 .coerceIn(AppSettings.LIKE_MIN, AppSettings.LIKE_MAX),
+            controlStyle = checkedControlStyle(),
             titleTextSizeSp = binding.titleSizeSlider.value.roundToInt()
                 .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX),
             artistTextSizeSp = binding.artistSizeSlider.value.roundToInt()
@@ -160,6 +166,22 @@ class SettingsActivity : AppCompatActivity() {
         )
         SettingsStore.write(this, settings)
         updateLabels()
+    }
+
+    private fun styleChipId(style: ControlStyle): Int = when (style) {
+        ControlStyle.SOLID -> R.id.styleSolidChip
+        ControlStyle.TONAL -> R.id.styleTonalChip
+        ControlStyle.PILL -> R.id.stylePillChip
+        ControlStyle.FLAT -> R.id.styleFlatChip
+        ControlStyle.SQUIRCLE -> R.id.styleSquircleChip
+    }
+
+    private fun checkedControlStyle(): ControlStyle = when (binding.controlStyleGroup.checkedChipId) {
+        R.id.styleTonalChip -> ControlStyle.TONAL
+        R.id.stylePillChip -> ControlStyle.PILL
+        R.id.styleFlatChip -> ControlStyle.FLAT
+        R.id.styleSquircleChip -> ControlStyle.SQUIRCLE
+        else -> ControlStyle.SOLID
     }
 
     private fun checkForUpdates() {

@@ -59,6 +59,12 @@
     <string name="settings_dim">Затемнение фона</string>
     <string name="settings_lighten">Осветление фона</string>
     <string name="settings_controls">Управление</string>
+    <string name="settings_control_style">Стиль кнопок</string>
+    <string name="control_style_solid">Акцент</string>
+    <string name="control_style_tonal">Круги</string>
+    <string name="control_style_pill">Пилюля</string>
+    <string name="control_style_flat">Плоские</string>
+    <string name="control_style_squircle">Скруглённые</string>
     <string name="settings_pill_size">Панель управления</string>
     <string name="settings_like_size">Сердечко</string>
     <string name="settings_reset">Сбросить настройки</string>

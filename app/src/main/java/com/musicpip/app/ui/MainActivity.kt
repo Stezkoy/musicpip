@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
@@ -28,6 +29,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.musicpip.app.R
 import com.musicpip.app.data.AppSettings
+import com.musicpip.app.data.ControlStyle
 import com.musicpip.app.data.LikeState
 import com.musicpip.app.data.NotificationAccess
 import com.musicpip.app.data.PlayerUiState
@@ -198,45 +200,7 @@ class MainActivity : AppCompatActivity() {
         val likePadding = ((likeSize - likeIcon) / 2).coerceAtLeast(0)
         binding.likeButton.setPadding(likePadding, likePadding, likePadding, likePadding)
 
-        val pillSize = dp(settings.pillSizeDp)
-        val pillWidth = (pillSize * 3.4f).roundToInt()
-        binding.controlsRow.updateLayoutParams {
-            height = pillSize + dp(8)
-        }
-        binding.controlsPill.updateLayoutParams {
-            width = pillWidth
-            height = pillSize
-        }
-        binding.controlsPill.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = pillSize / 2f
-            setColor(ContextCompat.getColor(this@MainActivity, R.color.capsule_background))
-            setStroke(dp(1), ContextCompat.getColor(this@MainActivity, R.color.popup_stroke))
-        }
-
-        val playSize = (pillSize * 0.68f).roundToInt()
-        binding.playPauseButton.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            width = playSize
-            height = playSize
-            marginStart = (pillSize * 0.08f).roundToInt()
-            marginEnd = (pillSize * 0.08f).roundToInt()
-        }
-        val playIcon = (playSize * 0.44f).roundToInt()
-        binding.playPauseIcon.updateLayoutParams {
-            width = playIcon
-            height = playIcon
-        }
-
-        val skipZone = (pillSize * 0.9f).roundToInt()
-        val skipIcon = (pillSize * 0.28f).roundToInt()
-        val skipPadding = ((skipZone - skipIcon) / 2).coerceAtLeast(0)
-        listOf(binding.previousButton, binding.nextButton).forEach { button ->
-            button.updateLayoutParams {
-                width = skipZone
-                height = pillSize
-            }
-            button.setPadding(skipPadding, skipPadding, skipPadding, skipPadding)
-        }
+        applyControlsStyle(settings)
 
         val titleSize = settings.titleTextSizeSp
             .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX)
@@ -275,6 +239,145 @@ class MainActivity : AppCompatActivity() {
             topMargin = dp(progressGap)
         }
     }
+
+    private fun applyControlsStyle(settings: AppSettings) {
+        val size = dp(settings.pillSizeDp)
+        val style = settings.controlStyle
+        val playSize = when (style) {
+            ControlStyle.FLAT -> (size * 0.72f).roundToInt()
+            else -> (size * 0.68f).roundToInt()
+        }
+        val skipZone = (size * when (style) {
+            ControlStyle.PILL -> 0.90f
+            ControlStyle.TONAL -> 0.62f
+            ControlStyle.SQUIRCLE -> 0.58f
+            ControlStyle.SOLID, ControlStyle.FLAT -> 0.55f
+        }).roundToInt()
+        val skipIcon = (size * when (style) {
+            ControlStyle.FLAT -> 0.34f
+            else -> 0.28f
+        }).roundToInt()
+        val playIcon = (playSize * if (style == ControlStyle.FLAT) 0.62f else 0.44f)
+            .roundToInt()
+        val playMargin = (size * when (style) {
+            ControlStyle.PILL -> 0.08f
+            ControlStyle.SOLID -> 0.12f
+            ControlStyle.TONAL, ControlStyle.SQUIRCLE -> 0.06f
+            ControlStyle.FLAT -> 0.12f
+        }).roundToInt()
+
+        binding.controlsRow.updateLayoutParams {
+            height = size + dp(8)
+        }
+        binding.controlsPill.updateLayoutParams {
+            width = if (style == ControlStyle.PILL) {
+                (size * 3.4f).roundToInt()
+            } else {
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            }
+            height = size
+        }
+        binding.controlsPill.background = if (style == ControlStyle.PILL) {
+            roundedBackground(R.color.capsule_background, size / 2f)
+        } else {
+            null
+        }
+
+        binding.playPauseButton.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            width = playSize
+            height = playSize
+            marginStart = playMargin
+            marginEnd = playMargin
+        }
+        binding.playPauseIcon.updateLayoutParams {
+            width = playIcon
+            height = playIcon
+        }
+
+        val roundSkips = style == ControlStyle.TONAL || style == ControlStyle.SQUIRCLE
+        val skipHeight = if (roundSkips) skipZone else size
+        val skipPaddingH = ((skipZone - skipIcon) / 2).coerceAtLeast(0)
+        val skipPaddingV = ((skipHeight - skipIcon) / 2).coerceAtLeast(0)
+        listOf(binding.previousButton, binding.nextButton).forEach { button ->
+            button.updateLayoutParams {
+                width = skipZone
+                height = skipHeight
+            }
+            button.setPadding(skipPaddingH, skipPaddingV, skipPaddingH, skipPaddingV)
+        }
+
+        when (style) {
+            ControlStyle.SOLID, ControlStyle.PILL -> {
+                binding.playPauseButton.background = ContextCompat.getDrawable(
+                    this,
+                    R.drawable.bg_play_filled
+                )
+                binding.playPauseIcon.imageTintList = tint(R.color.accent_on_primary)
+                setSkipRipple()
+            }
+            ControlStyle.TONAL -> {
+                binding.playPauseButton.background = roundedBackground(
+                    R.color.control_tonal_strong,
+                    oval = true
+                )
+                binding.playPauseIcon.imageTintList = tint(R.color.screen_primary)
+                setSkipBackgrounds(oval = true, radius = 0f)
+            }
+            ControlStyle.SQUIRCLE -> {
+                binding.playPauseButton.background = roundedBackground(
+                    R.color.control_tonal_strong,
+                    cornerRadius = playSize * 0.32f
+                )
+                binding.playPauseIcon.imageTintList = tint(R.color.screen_primary)
+                setSkipBackgrounds(oval = false, radius = skipZone * 0.30f)
+            }
+            ControlStyle.FLAT -> {
+                binding.playPauseButton.background = selectableBorderless()
+                binding.playPauseIcon.imageTintList = tint(R.color.screen_primary)
+                setSkipRipple()
+            }
+        }
+    }
+
+    private fun roundedBackground(
+        fillRes: Int,
+        cornerRadius: Float = 0f,
+        oval: Boolean = false
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = if (oval) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
+        if (!oval) this.cornerRadius = cornerRadius
+        setColor(ContextCompat.getColor(this@MainActivity, fillRes))
+        setStroke(dp(1), ContextCompat.getColor(this@MainActivity, R.color.popup_stroke))
+    }
+
+    private fun setSkipBackgrounds(oval: Boolean, radius: Float) {
+        listOf(binding.previousButton, binding.nextButton).forEach { button ->
+            button.background = roundedBackground(
+                R.color.capsule_background,
+                cornerRadius = radius,
+                oval = oval
+            )
+        }
+    }
+
+    private fun setSkipRipple() {
+        listOf(binding.previousButton, binding.nextButton).forEach { button ->
+            button.background = selectableBorderless()
+        }
+    }
+
+    private fun selectableBorderless(): Drawable? {
+        val value = TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)
+        return if (value.resourceId != 0) {
+            ContextCompat.getDrawable(this, value.resourceId)
+        } else {
+            null
+        }
+    }
+
+    private fun tint(colorRes: Int): ColorStateList =
+        ColorStateList.valueOf(ContextCompat.getColor(this, colorRes))
 
     private fun applyInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
