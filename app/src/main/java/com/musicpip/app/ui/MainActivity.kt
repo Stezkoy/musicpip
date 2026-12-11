@@ -471,6 +471,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateControls(state: PlayerUiState) {
         val hasSession = state.hasSession
+        binding.controlsRow.isVisible = hasSession
         val canPlay = hasSession && state.canPlayPause
         val canPrevious = hasSession && state.canSkipPrevious
         val canNext = hasSession && state.canSkipNext
