@@ -11,12 +11,14 @@
 
     <string name="player_universal">Universal</string>
     <string name="player_yandex">Yandex Music</string>
+    <string name="player_yandex_radio">Yandex Radio</string>
     <string name="player_kion">Kion Music</string>
     <string name="player_zvuk">Zvuk</string>
     <string name="player_automatic">Automatic</string>
     <string name="player_current">Now: %1$s</string>
     <string name="player_not_installed">Not installed</string>
     <string name="player_not_installed_m">Not installed</string>
+    <string name="player_not_installed_n">Not installed</string>
     <string name="open_player">Open player</string>
     <string name="open_player_error">Could not open the player.</string>
 
@@ -26,6 +28,10 @@
     <string name="empty_yandex_subtitle">Start music in Yandex Music</string>
     <string name="empty_yandex_missing_title">Yandex Music is not installed</string>
     <string name="empty_yandex_missing_subtitle">Install it or choose Universal</string>
+    <string name="empty_yandex_radio_title">Yandex Radio is not playing</string>
+    <string name="empty_yandex_radio_subtitle">Start radio in Yandex Radio</string>
+    <string name="empty_yandex_radio_missing_title">Yandex Radio is not installed</string>
+    <string name="empty_yandex_radio_missing_subtitle">Install it or choose Universal</string>
     <string name="empty_kion_title">Kion Music is not playing</string>
     <string name="empty_kion_subtitle">Start music in Kion Music</string>
     <string name="empty_kion_missing_title">Kion Music is not installed</string>

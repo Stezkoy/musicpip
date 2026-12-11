@@ -30,7 +30,7 @@ data class AppSettings(
         const val UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
         const val PILL_MIN = 56
-        const val PILL_MAX = 104
+        const val PILL_MAX = 122
         const val PILL_DEFAULT = 72
 
         const val LIKE_MIN = 32

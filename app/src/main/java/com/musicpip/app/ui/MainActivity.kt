@@ -14,6 +14,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -269,9 +270,19 @@ class MainActivity : AppCompatActivity() {
         binding.controlsRow.updateLayoutParams {
             height = size + dp(8)
         }
+        val screenWidthDp = resources.configuration.screenWidthDp.takeIf { it > 0 }
+            ?: (resources.displayMetrics.widthPixels / resources.displayMetrics.density)
+                .roundToInt()
+        val horizontal = binding.contentContainer.orientation == LinearLayout.HORIZONTAL
+        val maxPillWidthDp = if (horizontal) {
+            (screenWidthDp * 0.48f - 24f).roundToInt()
+        } else {
+            screenWidthDp - 32
+        }
+        val maxPillWidth = dp(maxPillWidthDp.coerceAtLeast(200))
         binding.controlsPill.updateLayoutParams {
             width = if (style == ControlStyle.PILL) {
-                (size * 3.4f).roundToInt()
+                min((size * 3.4f).roundToInt(), maxPillWidth)
             } else {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             }

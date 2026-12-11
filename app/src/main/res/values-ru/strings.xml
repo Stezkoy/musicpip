@@ -11,12 +11,14 @@
 
     <string name="player_universal">Универсальный</string>
     <string name="player_yandex">Яндекс Музыка</string>
+    <string name="player_yandex_radio">Яндекс Радио</string>
     <string name="player_kion">КИОН Музыка</string>
     <string name="player_zvuk">Звук</string>
     <string name="player_automatic">Автоматически</string>
     <string name="player_current">Сейчас: %1$s</string>
     <string name="player_not_installed">Не установлена</string>
     <string name="player_not_installed_m">Не установлен</string>
+    <string name="player_not_installed_n">Не установлено</string>
     <string name="open_player">Открыть плеер</string>
     <string name="open_player_error">Не удалось открыть плеер.</string>
 
@@ -26,6 +28,10 @@
     <string name="empty_yandex_subtitle">Запустите музыку в Яндекс Музыке</string>
     <string name="empty_yandex_missing_title">Яндекс Музыка не установлена</string>
     <string name="empty_yandex_missing_subtitle">Установите приложение или выберите «Универсальный»</string>
+    <string name="empty_yandex_radio_title">Яндекс Радио не играет</string>
+    <string name="empty_yandex_radio_subtitle">Запустите радио в Яндекс Радио</string>
+    <string name="empty_yandex_radio_missing_title">Яндекс Радио не установлено</string>
+    <string name="empty_yandex_radio_missing_subtitle">Установите приложение или выберите «Универсальный»</string>
     <string name="empty_kion_title">КИОН Музыка не играет</string>
     <string name="empty_kion_subtitle">Запустите музыку в КИОН Музыке</string>
     <string name="empty_kion_missing_title">КИОН Музыка не установлена</string>

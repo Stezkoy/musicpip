@@ -3,6 +3,7 @@ package com.musicpip.app.data
 enum class PlayerMode(val prefValue: String) {
     UNIVERSAL("universal"),
     YANDEX("yandex"),
+    YANDEX_RADIO("yandex_radio"),
     KION("kion"),
     ZVUK("zvuk");
 
