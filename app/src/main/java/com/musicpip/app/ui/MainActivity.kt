@@ -143,6 +143,11 @@ class MainActivity : AppCompatActivity() {
         binding.previousButton.setOnClickListener { viewModel.previous() }
         binding.nextButton.setOnClickListener { viewModel.next() }
         binding.permissionButton.setOnClickListener { openNotificationAccessSettings() }
+        binding.openPlayerButton.setOnClickListener {
+            if (!viewModel.openSelectedPlayer()) {
+                Toast.makeText(this, R.string.open_player_error, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun setupArtworkGestures() {
@@ -295,6 +300,7 @@ class MainActivity : AppCompatActivity() {
         updateHeader(state)
         updateLike(state)
         updateTrackText(state)
+        updateOpenPlayer(state)
         updateArtworkIfNeeded(state)
         updateProgress(state)
         updateControls(state)
@@ -369,6 +375,10 @@ class MainActivity : AppCompatActivity() {
         } else if (binding.trackArtist.text?.isNotEmpty() == true) {
             binding.trackArtist.text = ""
         }
+    }
+
+    private fun updateOpenPlayer(state: PlayerUiState) {
+        binding.openPlayerButton.isVisible = !state.hasSession && state.canOpenPlayer
     }
 
     private fun updateArtworkIfNeeded(state: PlayerUiState) {

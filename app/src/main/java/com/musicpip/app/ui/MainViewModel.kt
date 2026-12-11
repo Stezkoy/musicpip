@@ -20,6 +20,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setMode(modeId: String) = repository.setMode(modeId)
 
+    fun openSelectedPlayer(): Boolean = repository.openSelectedPlayer()
+
     fun playPause() = repository.playPause()
 
     fun next() = repository.next()

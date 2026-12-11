@@ -3,6 +3,7 @@ package com.musicpip.app.data
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -175,6 +176,19 @@ class MediaRepository private constructor(private val appContext: Context) {
             refresh()
         } else {
             _state.value = _state.value.copy(mode = newMode)
+        }
+    }
+
+    fun openSelectedPlayer(): Boolean {
+        val packageName = modePackage(mode) ?: return false
+        val intent = appContext.packageManager.getLaunchIntentForPackage(packageName)
+            ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            appContext.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -673,6 +687,9 @@ class MediaRepository private constructor(private val appContext: Context) {
     private fun isModeInstalled(mode: PlayerMode): Boolean =
         modePackage(mode)?.let { appInfo.isInstalled(it) } ?: true
 
+    private fun canLaunchPackage(packageName: String): Boolean =
+        appContext.packageManager.getLaunchIntentForPackage(packageName) != null
+
     private fun modeEmptyTitleRes(mode: PlayerMode, installed: Boolean): Int = when (mode) {
         PlayerMode.UNIVERSAL -> R.string.empty_no_player_title
         PlayerMode.YANDEX -> if (installed) {
@@ -731,6 +748,9 @@ class MediaRepository private constructor(private val appContext: Context) {
             } else {
                 headerIconDrawable ?: musicIcon()
             }
+            val canOpenPlayer = headerPackage != null &&
+                installed &&
+                canLaunchPackage(headerPackage)
             return PlayerUiState(
                 hasNotificationAccess = true,
                 mode = mode,
@@ -749,6 +769,7 @@ class MediaRepository private constructor(private val appContext: Context) {
                 canPlayPause = false,
                 canSkipNext = false,
                 canSkipPrevious = false,
+                canOpenPlayer = canOpenPlayer,
                 likeState = LikeState.UNSUPPORTED,
                 hasSession = false,
                 emptyTitle = emptyTitle,

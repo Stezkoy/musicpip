@@ -17,6 +17,8 @@
     <string name="player_current">Now: %1$s</string>
     <string name="player_not_installed">Not installed</string>
     <string name="player_not_installed_m">Not installed</string>
+    <string name="open_player">Open player</string>
+    <string name="open_player_error">Could not open the player.</string>
 
     <string name="empty_no_player_title">No active player</string>
     <string name="empty_no_player_subtitle">Start music in any player</string>

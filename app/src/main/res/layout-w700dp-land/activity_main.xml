@@ -182,6 +182,23 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="16sp" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/openPlayerButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="12dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/open_player"
+                    android:textAllCaps="false"
+                    android:textColor="@color/accent_on_primary"
+                    android:textSize="14sp"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/accent_primary"
+                    app:cornerRadius="22dp"
+                    app:rippleColor="@color/button_ripple" />
+
                 <LinearLayout
                     android:id="@+id/progressRow"
                     android:layout_width="match_parent"

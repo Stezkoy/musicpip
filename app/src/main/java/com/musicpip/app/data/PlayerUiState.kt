@@ -27,6 +27,7 @@ data class PlayerUiState(
     val canPlayPause: Boolean = false,
     val canSkipNext: Boolean = false,
     val canSkipPrevious: Boolean = false,
+    val canOpenPlayer: Boolean = false,
     val likeState: LikeState = LikeState.UNSUPPORTED,
     val hasSession: Boolean = false,
     val emptyTitle: String = "",
