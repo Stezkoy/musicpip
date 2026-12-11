@@ -912,7 +912,8 @@ class MediaRepository private constructor(private val appContext: Context) {
                 playback.state == PlaybackState.STATE_BUFFERING
             else -> snapshot?.isPlayingGuess == true
         }
-        val artwork = resolveArtwork(metadata, snapshot)
+        val directArtwork = resolveDirectArtwork(metadata)
+        val artwork = resolveArtwork(directArtwork, metadata, snapshot)
         val trackKey = buildString {
             append(selected.packageName)
             append('|')
@@ -922,7 +923,7 @@ class MediaRepository private constructor(private val appContext: Context) {
             append('|')
             append(album)
         }
-        val artworkKey = buildArtworkKey(trackKey, metadata, snapshot)
+        val artworkKey = buildArtworkKey(trackKey, directArtwork, metadata, snapshot)
 
         val canPlayPause = if (playback != null) {
             supportsAction(playback, PlaybackState.ACTION_PLAY_PAUSE) ||
@@ -1053,12 +1054,16 @@ class MediaRepository private constructor(private val appContext: Context) {
         return (actions and action) != 0L
     }
 
+    private fun resolveDirectArtwork(metadata: MediaMetadata?): Bitmap? {
+        return metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+    }
+
     private fun resolveArtwork(
+        direct: Bitmap?,
         metadata: MediaMetadata?,
         snapshot: NotificationSnapshot?
     ): Bitmap? {
-        val direct = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
         if (direct != null) return direct
 
         val uri = metadataArtUri(metadata)
@@ -1077,12 +1082,13 @@ class MediaRepository private constructor(private val appContext: Context) {
 
     private fun buildArtworkKey(
         trackKey: String,
+        direct: Bitmap?,
         metadata: MediaMetadata?,
         snapshot: NotificationSnapshot?
     ): String {
-        val direct = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-        if (direct != null) return "$trackKey|direct"
+        if (direct != null) {
+            return "$trackKey|direct:${artworkFingerprint(direct)}"
+        }
 
         val snapshotKey = snapshot?.let { "${it.id}:${it.postTime}" } ?: "none"
         val uri = metadataArtUri(metadata)
@@ -1097,6 +1103,32 @@ class MediaRepository private constructor(private val appContext: Context) {
             return "$trackKey|snapshot:$snapshotKey"
         }
         return "$trackKey|none"
+    }
+
+    /**
+     * KION отдаёт новый Bitmap при каждом обновлении metadata, даже если
+     * обложка не изменилась. Сравниваем содержимое по редкой сетке пикселей,
+     * чтобы не перезапускать fade/blur, но заметить placeholder -> обложка.
+     */
+    private fun artworkFingerprint(bitmap: Bitmap): Int {
+        var hash = bitmap.width
+        hash = hash * 31 + bitmap.height
+        val stepX = (bitmap.width / 16).coerceAtLeast(1)
+        val stepY = (bitmap.height / 16).coerceAtLeast(1)
+        return try {
+            var y = 0
+            while (y < bitmap.height) {
+                var x = 0
+                while (x < bitmap.width) {
+                    hash = hash * 31 + bitmap.getPixel(x, y)
+                    x += stepX
+                }
+                y += stepY
+            }
+            hash
+        } catch (_: Exception) {
+            hash
+        }
     }
 
     private fun shouldRetryUri(uri: String): Boolean {
@@ -1270,6 +1302,12 @@ class MediaRepository private constructor(private val appContext: Context) {
         sb.appendLine("  title=${metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)}")
         sb.appendLine("  artist=${metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)}")
         sb.appendLine("  duration=${metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)}")
+        sb.appendLine("  metadataKeys=${metadata?.keySet()?.joinToString().orEmpty()}")
+        sb.appendLine("  art=${artText(metadata)}")
+        sb.appendLine(
+            "  largeIcon=${snapshot?.largeIcon?.let { "${it.width}x${it.height}" }.orEmpty()}" +
+                " notif=${snapshot?.id}:${snapshot?.postTime}"
+        )
         sb.appendLine("  rating=${ratingText(metadata)}")
         sb.appendLine(
             "  custom=${playback?.customActions?.joinToString {
@@ -1297,6 +1335,26 @@ class MediaRepository private constructor(private val appContext: Context) {
             PlaybackState.STATE_SKIPPING_TO_NEXT -> "SKIPPING_NEXT"
             PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> "SKIPPING_QUEUE"
             else -> "-"
+        }
+    }
+
+    private fun artText(metadata: MediaMetadata?): String {
+        if (metadata == null) return "-"
+        val keys = listOf(
+            MediaMetadata.METADATA_KEY_ALBUM_ART,
+            MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+            MediaMetadata.METADATA_KEY_ART,
+            MediaMetadata.METADATA_KEY_ART_URI,
+            MediaMetadata.METADATA_KEY_DISPLAY_ICON,
+            MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI
+        )
+        return keys.joinToString("; ") { key ->
+            val bitmap = metadata.getBitmap(key)
+            val value = when {
+                bitmap != null -> "bitmap ${bitmap.width}x${bitmap.height}"
+                else -> metadata.getString(key)
+            }
+            "$key=$value"
         }
     }
 
