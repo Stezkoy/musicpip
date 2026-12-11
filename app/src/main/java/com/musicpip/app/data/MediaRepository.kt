@@ -1087,8 +1087,11 @@ class MediaRepository private constructor(private val appContext: Context) {
         sb.appendLine("  duration=${metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)}")
         sb.appendLine("  rating=${ratingText(metadata)}")
         sb.appendLine(
-            "  custom=${playback?.customActions?.joinToString { "${it.name}|${it.action}" }.orEmpty()}"
+            "  custom=${playback?.customActions?.joinToString {
+                "${it.name}|${it.action}|icon=${it.icon}|extras=${it.extras?.keySet()?.joinToString()}"
+            }.orEmpty()}"
         )
+        sb.appendLine("  playbackExtras=${playback?.extras?.keySet()?.joinToString().orEmpty()}")
         sb.appendLine(
             "  notifActions=${snapshot?.actions?.joinToString { "${it.title}[${it.semanticAction}]" }.orEmpty()}"
         )
