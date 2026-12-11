@@ -43,10 +43,14 @@ class MediaRepository private constructor(private val appContext: Context) {
 
     companion object {
         const val YANDEX_PACKAGE = "ru.yandex.music"
+        const val KION_PACKAGE = "ru.mts.music.android"
+        const val ZVUK_PACKAGE = "com.zvooq.openplay"
         private const val PREFS = "musicpip"
         private const val KEY_MODE = "player_mode"
         private const val MODE_UNIVERSAL = "universal"
         private const val MODE_YANDEX = "yandex"
+        private const val MODE_KION = "kion"
+        private const val MODE_ZVUK = "zvuk"
         private const val NOTIFICATION_DURATION_MIN_MS = 10_000L
 
         @Volatile
@@ -76,7 +80,9 @@ class MediaRepository private constructor(private val appContext: Context) {
         PlayerUiState(
             hasNotificationAccess = false,
             mode = mode,
-            yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE)
+            yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE),
+            kionInstalled = appInfo.isInstalled(KION_PACKAGE),
+            zvukInstalled = appInfo.isInstalled(ZVUK_PACKAGE)
         )
     )
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
@@ -247,16 +253,9 @@ class MediaRepository private constructor(private val appContext: Context) {
 
     fun playerOptions(): List<PlayerOptionData> {
         val current = _state.value
-        val yandexInstalled = current.yandexInstalled
         val universalSubtitle = current.playingSourceLabel
             ?.let { appContext.getString(R.string.player_current, it) }
             ?: appContext.getString(R.string.player_automatic)
-        val yandexTitle = if (yandexInstalled) {
-            appInfo.label(YANDEX_PACKAGE)
-        } else {
-            appContext.getString(R.string.player_yandex)
-        }
-        val yandexIcon = if (yandexInstalled) appInfo.icon(YANDEX_PACKAGE) else null
         val options = mutableListOf(
             PlayerOptionData(
                 id = MODE_UNIVERSAL,
@@ -267,18 +266,29 @@ class MediaRepository private constructor(private val appContext: Context) {
                 selected = mode == PlayerMode.UNIVERSAL,
                 enabled = true
             ),
-            PlayerOptionData(
+            modeOption(
                 id = MODE_YANDEX,
-                title = yandexTitle,
-                subtitle = if (yandexInstalled) {
-                    null
-                } else {
-                    appContext.getString(R.string.player_not_installed)
-                },
-                icon = yandexIcon ?: musicIcon(),
-                monochromeIcon = yandexIcon == null,
+                packageName = YANDEX_PACKAGE,
+                fallbackTitleRes = R.string.player_yandex,
+                installed = current.yandexInstalled,
                 selected = mode == PlayerMode.YANDEX,
-                enabled = yandexInstalled
+                notInstalledRes = R.string.player_not_installed
+            ),
+            modeOption(
+                id = MODE_KION,
+                packageName = KION_PACKAGE,
+                fallbackTitleRes = R.string.player_kion,
+                installed = current.kionInstalled,
+                selected = mode == PlayerMode.KION,
+                notInstalledRes = R.string.player_not_installed
+            ),
+            modeOption(
+                id = MODE_ZVUK,
+                packageName = ZVUK_PACKAGE,
+                fallbackTitleRes = R.string.player_zvuk,
+                installed = current.zvukInstalled,
+                selected = mode == PlayerMode.ZVUK,
+                notInstalledRes = R.string.player_not_installed_m
             )
         )
         options += PlayerOptionData(
@@ -293,12 +303,41 @@ class MediaRepository private constructor(private val appContext: Context) {
         return options
     }
 
+    private fun modeOption(
+        id: String,
+        packageName: String,
+        fallbackTitleRes: Int,
+        installed: Boolean,
+        selected: Boolean,
+        notInstalledRes: Int
+    ): PlayerOptionData {
+        val icon = if (installed) appInfo.icon(packageName) else null
+        val title = if (installed) {
+            appInfo.label(packageName)
+        } else {
+            appContext.getString(fallbackTitleRes)
+        }
+        return PlayerOptionData(
+            id = id,
+            title = title,
+            subtitle = if (installed) null else appContext.getString(notInstalledRes),
+            icon = icon ?: musicIcon(),
+            monochromeIcon = icon == null,
+            selected = selected,
+            enabled = installed
+        )
+    }
+
     fun diagnostics(): String {
         val current = _state.value
         return buildString {
             appendLine("MusicPIP ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE})")
             appendLine("Notification access: ${NotificationAccess.isGranted(appContext)}")
             appendLine("Mode: ${mode.prefValue}")
+            appendLine(
+                "Installed: yandex=${current.yandexInstalled} " +
+                    "kion=${current.kionInstalled} zvuk=${current.zvukInstalled}"
+            )
             appendLine("Started: $started")
             appendLine("Selected: ${selectedSource?.packageName ?: "-"}")
             appendLine("Has session: ${current.hasSession}")
@@ -575,6 +614,8 @@ class MediaRepository private constructor(private val appContext: Context) {
 
         val selected = when (mode) {
             PlayerMode.YANDEX -> candidateList.firstOrNull { isYandex(it) }
+            PlayerMode.KION -> candidateList.firstOrNull { isKion(it) }
+            PlayerMode.ZVUK -> candidateList.firstOrNull { isZvuk(it) }
             PlayerMode.UNIVERSAL -> selectUniversal(candidateList, selectedSource)
         }
         selectedSource = selected
@@ -614,49 +655,80 @@ class MediaRepository private constructor(private val appContext: Context) {
             ?: candidates.firstOrNull()
     }
 
+    private fun modePackage(mode: PlayerMode): String? = when (mode) {
+        PlayerMode.UNIVERSAL -> null
+        PlayerMode.YANDEX -> YANDEX_PACKAGE
+        PlayerMode.KION -> KION_PACKAGE
+        PlayerMode.ZVUK -> ZVUK_PACKAGE
+    }
+
+    private fun modeNameRes(mode: PlayerMode): Int = when (mode) {
+        PlayerMode.UNIVERSAL -> R.string.player_universal
+        PlayerMode.YANDEX -> R.string.player_yandex
+        PlayerMode.KION -> R.string.player_kion
+        PlayerMode.ZVUK -> R.string.player_zvuk
+    }
+
+    private fun isModeInstalled(mode: PlayerMode): Boolean =
+        modePackage(mode)?.let { appInfo.isInstalled(it) } ?: true
+
+    private fun modeEmptyTitleRes(mode: PlayerMode, installed: Boolean): Int = when (mode) {
+        PlayerMode.UNIVERSAL -> R.string.empty_no_player_title
+        PlayerMode.YANDEX -> if (installed) {
+            R.string.empty_yandex_title
+        } else {
+            R.string.empty_yandex_missing_title
+        }
+        PlayerMode.KION -> if (installed) {
+            R.string.empty_kion_title
+        } else {
+            R.string.empty_kion_missing_title
+        }
+        PlayerMode.ZVUK -> if (installed) {
+            R.string.empty_zvuk_title
+        } else {
+            R.string.empty_zvuk_missing_title
+        }
+    }
+
+    private fun modeEmptySubtitleRes(mode: PlayerMode, installed: Boolean): Int = when (mode) {
+        PlayerMode.UNIVERSAL -> R.string.empty_no_player_subtitle
+        PlayerMode.YANDEX -> if (installed) {
+            R.string.empty_yandex_subtitle
+        } else {
+            R.string.empty_yandex_missing_subtitle
+        }
+        PlayerMode.KION -> if (installed) {
+            R.string.empty_kion_subtitle
+        } else {
+            R.string.empty_kion_missing_subtitle
+        }
+        PlayerMode.ZVUK -> if (installed) {
+            R.string.empty_zvuk_subtitle
+        } else {
+            R.string.empty_zvuk_missing_subtitle
+        }
+    }
+
     private fun buildState(selected: Source?, playingLabel: String?): PlayerUiState {
         val yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE)
+        val kionInstalled = appInfo.isInstalled(KION_PACKAGE)
+        val zvukInstalled = appInfo.isInstalled(ZVUK_PACKAGE)
         if (selected == null) {
-            val emptyTitle: String
-            val emptySubtitle: String
-            when (mode) {
-                PlayerMode.YANDEX -> {
-                    if (yandexInstalled) {
-                        emptyTitle = appContext.getString(R.string.empty_yandex_title)
-                        emptySubtitle = appContext.getString(R.string.empty_yandex_subtitle)
-                    } else {
-                        emptyTitle = appContext.getString(R.string.empty_yandex_missing_title)
-                        emptySubtitle = appContext.getString(R.string.empty_yandex_missing_subtitle)
-                    }
-                }
-                PlayerMode.UNIVERSAL -> {
-                    emptyTitle = appContext.getString(R.string.empty_no_player_title)
-                    emptySubtitle = appContext.getString(R.string.empty_no_player_subtitle)
-                }
+            val installed = isModeInstalled(mode)
+            val emptyTitle = appContext.getString(modeEmptyTitleRes(mode, installed))
+            val emptySubtitle = appContext.getString(modeEmptySubtitleRes(mode, installed))
+            val headerPackage = modePackage(mode)
+            val headerIconDrawable = headerPackage?.let { appInfo.icon(it) }
+            val headerTitle = when {
+                headerPackage == null -> appContext.getString(R.string.player_universal)
+                installed -> appInfo.label(headerPackage)
+                else -> appContext.getString(modeNameRes(mode))
             }
-            val headerTitle = if (mode == PlayerMode.YANDEX) {
-                if (yandexInstalled) {
-                    appInfo.label(YANDEX_PACKAGE)
-                } else {
-                    appContext.getString(R.string.player_yandex)
-                }
-            } else {
-                appContext.getString(R.string.player_universal)
-            }
-            val yandexIcon = if (mode == PlayerMode.YANDEX) {
-                appInfo.icon(YANDEX_PACKAGE)
-            } else {
-                null
-            }
-            val headerIcon = if (mode == PlayerMode.YANDEX) {
-                yandexIcon ?: musicIcon()
-            } else {
+            val headerIcon = if (headerPackage == null) {
                 genericIcon()
-            }
-            val headerIconMonochrome = if (mode == PlayerMode.YANDEX) {
-                yandexIcon == null
             } else {
-                true
+                headerIconDrawable ?: musicIcon()
             }
             return PlayerUiState(
                 hasNotificationAccess = true,
@@ -664,7 +736,7 @@ class MediaRepository private constructor(private val appContext: Context) {
                 sourcePackage = null,
                 headerTitle = headerTitle,
                 headerIcon = headerIcon,
-                headerIconMonochrome = headerIconMonochrome,
+                headerIconMonochrome = headerPackage == null || headerIconDrawable == null,
                 title = "",
                 artist = "",
                 artwork = null,
@@ -680,6 +752,8 @@ class MediaRepository private constructor(private val appContext: Context) {
                 emptyTitle = emptyTitle,
                 emptySubtitle = emptySubtitle,
                 yandexInstalled = yandexInstalled,
+                kionInstalled = kionInstalled,
+                zvukInstalled = zvukInstalled,
                 playingSourceLabel = playingLabel
             )
         }
@@ -744,29 +818,22 @@ class MediaRepository private constructor(private val appContext: Context) {
         }
 
         val likeState = resolveLikeState(metadata, playback, snapshot, trackKey)
-        val headerTitle = if (mode == PlayerMode.YANDEX) {
-            if (yandexInstalled) {
-                appInfo.label(YANDEX_PACKAGE)
-            } else {
-                appContext.getString(R.string.player_yandex)
-            }
-        } else {
-            selected.label
+        val headerPackage = modePackage(mode)
+        val headerIconDrawable = headerPackage?.let { appInfo.icon(it) }
+        val headerTitle = when {
+            headerPackage == null -> selected.label
+            isModeInstalled(mode) -> appInfo.label(headerPackage)
+            else -> appContext.getString(modeNameRes(mode))
         }
-        val yandexIcon = if (mode == PlayerMode.YANDEX) {
-            appInfo.icon(YANDEX_PACKAGE)
-        } else {
-            null
-        }
-        val headerIcon = if (mode == PlayerMode.YANDEX) {
-            yandexIcon ?: musicIcon()
-        } else {
+        val headerIcon = if (headerPackage == null) {
             selected.icon ?: genericIcon()
-        }
-        val headerIconMonochrome = if (mode == PlayerMode.YANDEX) {
-            yandexIcon == null
         } else {
+            headerIconDrawable ?: musicIcon()
+        }
+        val headerIconMonochrome = if (headerPackage == null) {
             selected.icon == null
+        } else {
+            headerIconDrawable == null
         }
 
         return PlayerUiState(
@@ -791,6 +858,8 @@ class MediaRepository private constructor(private val appContext: Context) {
             emptyTitle = "",
             emptySubtitle = "",
             yandexInstalled = yandexInstalled,
+            kionInstalled = kionInstalled,
+            zvukInstalled = zvukInstalled,
             playingSourceLabel = playingLabel
         )
     }
@@ -936,6 +1005,19 @@ class MediaRepository private constructor(private val appContext: Context) {
         return label.contains("яндекс музыка") || label.contains("yandex music")
     }
 
+    private fun isKion(source: Source): Boolean {
+        if (source.packageName == KION_PACKAGE) return true
+        val label = source.label.lowercase(Locale.ROOT)
+        return label.contains("кион") || label.contains("kion") ||
+            label.contains("мтс музыка") || label.contains("mts music")
+    }
+
+    private fun isZvuk(source: Source): Boolean {
+        if (source.packageName == ZVUK_PACKAGE) return true
+        val label = source.label.lowercase(Locale.ROOT)
+        return label.contains("звук") || label.contains("zvuk")
+    }
+
     private fun updateTicker(state: PlayerUiState) {
         val shouldTick = started &&
             state.hasSession &&
@@ -980,7 +1062,9 @@ class MediaRepository private constructor(private val appContext: Context) {
         return PlayerUiState(
             hasNotificationAccess = false,
             mode = mode,
-            yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE)
+            yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE),
+            kionInstalled = appInfo.isInstalled(KION_PACKAGE),
+            zvukInstalled = appInfo.isInstalled(ZVUK_PACKAGE)
         )
     }
 

@@ -31,5 +31,7 @@ data class PlayerUiState(
     val emptyTitle: String = "",
     val emptySubtitle: String = "",
     val yandexInstalled: Boolean = false,
+    val kionInstalled: Boolean = false,
+    val zvukInstalled: Boolean = false,
     val playingSourceLabel: String? = null
 )

@@ -7,6 +7,14 @@ import java.util.Locale
 
 object ActionMatcher {
 
+    private val exactLikeActions = setOf(
+        "com.zvooq.openplay.custom_action_like",
+        "ru.mts.music.widget.action.like"
+    )
+    private val exactDislikeActions = setOf(
+        "com.zvooq.openplay.custom_action_dislike",
+        "ru.mts.music.widget.action.dislike"
+    )
     private val likeKeywords = listOf(
         "like", "favorite", "favourite", "heart", "нрав", "лайк", "любим", "избран",
         "thumbs up", "thumb up", "thumbsup", "палец вверх"
@@ -32,6 +40,9 @@ object ActionMatcher {
     }
 
     fun isLike(value: CharSequence?): Boolean {
+        val raw = value?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (raw in exactDislikeActions) return false
+        if (raw in exactLikeActions) return true
         val text = normalize(value)
         if (text.isEmpty()) return false
         if (dislikeKeywords.any { text.contains(it) }) return false
@@ -53,7 +64,8 @@ object ActionMatcher {
             text.contains("убрать отметку") ||
             text.contains("убрать из избранного") ||
             text.contains("remove like") ||
-            text.contains("remove from favorite")
+            text.contains("remove from favorite") ||
+            text.contains("remove from favourite")
     }
 
     fun isPlay(value: CharSequence?): Boolean {

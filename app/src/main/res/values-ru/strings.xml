@@ -11,9 +11,12 @@
 
     <string name="player_universal">Универсальный</string>
     <string name="player_yandex">Яндекс Музыка</string>
+    <string name="player_kion">КИОН Музыка</string>
+    <string name="player_zvuk">Звук</string>
     <string name="player_automatic">Автоматически</string>
     <string name="player_current">Сейчас: %1$s</string>
     <string name="player_not_installed">Не установлена</string>
+    <string name="player_not_installed_m">Не установлен</string>
 
     <string name="empty_no_player_title">Нет активного плеера</string>
     <string name="empty_no_player_subtitle">Запустите музыку в любом плеере</string>
@@ -21,6 +24,14 @@
     <string name="empty_yandex_subtitle">Запустите музыку в Яндекс Музыке</string>
     <string name="empty_yandex_missing_title">Яндекс Музыка не установлена</string>
     <string name="empty_yandex_missing_subtitle">Установите приложение или выберите «Универсальный»</string>
+    <string name="empty_kion_title">КИОН Музыка не играет</string>
+    <string name="empty_kion_subtitle">Запустите музыку в КИОН Музыке</string>
+    <string name="empty_kion_missing_title">КИОН Музыка не установлена</string>
+    <string name="empty_kion_missing_subtitle">Установите приложение или выберите «Универсальный»</string>
+    <string name="empty_zvuk_title">Звук не играет</string>
+    <string name="empty_zvuk_subtitle">Запустите музыку в Звуке</string>
+    <string name="empty_zvuk_missing_title">Звук не установлен</string>
+    <string name="empty_zvuk_missing_subtitle">Установите приложение или выберите «Универсальный»</string>
 
     <string name="like">Нравится</string>
     <string name="unlike">Убрать лайк</string>
