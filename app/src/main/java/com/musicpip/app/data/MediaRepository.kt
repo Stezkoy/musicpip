@@ -52,6 +52,7 @@ class MediaRepository private constructor(private val appContext: Context) {
         private const val MODE_KION = "kion"
         private const val MODE_ZVUK = "zvuk"
         private const val NOTIFICATION_DURATION_MIN_MS = 10_000L
+        private const val ART_RETRY_MS = 5_000L
 
         @Volatile
         private var instance: MediaRepository? = null
@@ -92,7 +93,7 @@ class MediaRepository private constructor(private val appContext: Context) {
     private val activeCallbacks = HashMap<String, MediaController.Callback>()
     private val notificationCallbacks = HashMap<String, MediaController.Callback>()
     private val notificationSnapshots = LinkedHashMap<String, NotificationSnapshot>()
-    private val failedArtUris = HashSet<String>()
+    private val failedArtUris = HashMap<String, Long>()
 
     private var selectedSource: Source? = null
     private var tickerJob: Job? = null
@@ -740,6 +741,7 @@ class MediaRepository private constructor(private val appContext: Context) {
                 title = "",
                 artist = "",
                 artwork = null,
+                artworkKey = "empty|${mode.prefValue}",
                 trackKey = "empty|${mode.prefValue}",
                 durationMs = 0L,
                 positionMs = 0L,
@@ -798,6 +800,7 @@ class MediaRepository private constructor(private val appContext: Context) {
             append('|')
             append(album)
         }
+        val artworkKey = buildArtworkKey(trackKey, metadata, snapshot)
 
         val canPlayPause = if (playback != null) {
             supportsAction(playback, PlaybackState.ACTION_PLAY_PAUSE) ||
@@ -846,6 +849,7 @@ class MediaRepository private constructor(private val appContext: Context) {
             title = title,
             artist = artist,
             artwork = artwork,
+            artworkKey = artworkKey,
             trackKey = trackKey,
             durationMs = duration,
             positionMs = position,
@@ -918,11 +922,41 @@ class MediaRepository private constructor(private val appContext: Context) {
         if (!uri.isNullOrBlank()) {
             val cached = artUriCache.get(uri)
             if (cached != null) return cached
-            if (!failedArtUris.contains(uri)) {
+            if (shouldRetryUri(uri)) {
                 loadArtworkUri(uri)
             }
         }
         return snapshot?.largeIcon
+    }
+
+    private fun buildArtworkKey(
+        trackKey: String,
+        metadata: MediaMetadata?,
+        snapshot: NotificationSnapshot?
+    ): String {
+        val direct = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        if (direct != null) return "$trackKey|direct"
+
+        val snapshotKey = snapshot?.let { "${it.id}:${it.postTime}" } ?: "none"
+        val uri = metadataArtUri(metadata)
+        if (!uri.isNullOrBlank()) {
+            return when {
+                artUriCache.get(uri) != null -> "$trackKey|uri:$uri"
+                shouldRetryUri(uri) -> "$trackKey|uri-pending:$uri|$snapshotKey"
+                else -> "$trackKey|uri-failed:$uri|$snapshotKey"
+            }
+        }
+        if (snapshot?.largeIcon != null) {
+            return "$trackKey|snapshot:$snapshotKey"
+        }
+        return "$trackKey|none"
+    }
+
+    private fun shouldRetryUri(uri: String): Boolean {
+        val failedAt = failedArtUris[uri] ?: return true
+        return SystemClock.elapsedRealtime() - failedAt >= ART_RETRY_MS
     }
 
     private fun metadataArtUri(metadata: MediaMetadata?): String? {
@@ -951,7 +985,7 @@ class MediaRepository private constructor(private val appContext: Context) {
                 if (scaled !== bitmap) bitmap.recycle()
                 failedArtUris.remove(uri)
             } else {
-                failedArtUris.add(uri)
+                failedArtUris[uri] = SystemClock.elapsedRealtime()
             }
             if (loadingArtUri == uri) loadingArtUri = null
             if (started) refresh()

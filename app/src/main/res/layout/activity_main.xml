@@ -94,43 +94,6 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/trackTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:shadowColor="@color/screen_text_shadow"
-            android:shadowDx="0"
-            android:shadowDy="2"
-            android:shadowRadius="8"
-            android:textColor="@color/screen_primary"
-            android:textSize="24sp"
-            app:autoSizeMaxTextSize="26sp"
-            app:autoSizeMinTextSize="15sp"
-            app:autoSizeStepGranularity="1sp"
-            app:autoSizeTextType="uniform" />
-
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/trackArtist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:shadowColor="@color/screen_text_shadow"
-            android:shadowDx="0"
-            android:shadowDy="1"
-            android:shadowRadius="6"
-            android:textColor="@color/text_secondary"
-            android:textSize="16sp" />
-
         <FrameLayout
             android:id="@+id/artArea"
             android:layout_width="match_parent"
@@ -168,6 +131,43 @@
                     app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.MusicPip.Artwork" />
             </com.musicpip.app.ui.SquareLayout>
         </FrameLayout>
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/trackTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="@color/screen_text_shadow"
+            android:shadowDx="0"
+            android:shadowDy="2"
+            android:shadowRadius="8"
+            android:textColor="@color/screen_primary"
+            android:textSize="24sp"
+            app:autoSizeMaxTextSize="26sp"
+            app:autoSizeMinTextSize="10sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform" />
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/trackArtist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="@color/screen_text_shadow"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="6"
+            android:textColor="@color/text_secondary"
+            android:textSize="16sp" />
 
         <LinearLayout
             android:id="@+id/progressRow"

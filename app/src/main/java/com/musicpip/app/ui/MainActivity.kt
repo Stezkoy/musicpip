@@ -52,7 +52,7 @@ class MainActivity : AppCompatActivity() {
 
     private var activeBackground: ImageView? = null
     private var backgroundGeneration = 0
-    private var lastTrackKey = ""
+    private var lastArtworkKey = ""
     private var lastArtwork: Bitmap? = null
     private var lastHeaderKey = ""
     private var lastPositionText = ""
@@ -98,7 +98,7 @@ class MainActivity : AppCompatActivity() {
             applySettingsToUi()
             lastState?.let { state ->
                 lastArtwork = null
-                lastTrackKey = ""
+                lastArtworkKey = ""
                 render(state)
             }
         }
@@ -220,18 +220,40 @@ class MainActivity : AppCompatActivity() {
 
         val titleSize = settings.titleTextSizeSp
             .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX)
-        val titleMin = (titleSize * 0.55f).roundToInt().coerceAtLeast(10)
-        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-            binding.trackTitle,
-            titleMin,
-            titleSize,
-            1,
-            TypedValue.COMPLEX_UNIT_SP
-        )
+        if (titleSize <= AppSettings.TITLE_MIN) {
+            TextViewCompat.setAutoSizeTextTypeWithDefaults(
+                binding.trackTitle,
+                TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE
+            )
+            binding.trackTitle.setTextSize(
+                TypedValue.COMPLEX_UNIT_SP,
+                titleSize.toFloat()
+            )
+        } else {
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                binding.trackTitle,
+                AppSettings.TITLE_MIN,
+                titleSize,
+                1,
+                TypedValue.COMPLEX_UNIT_SP
+            )
+        }
         binding.trackArtist.setTextSize(
             TypedValue.COMPLEX_UNIT_SP,
             settings.artistTextSizeSp.toFloat()
         )
+
+        val artistGap = (settings.titleTextSizeSp + settings.artistTextSizeSp) / 16
+        binding.trackArtist.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = dp(artistGap.coerceIn(1, 4))
+        }
+        val progressGap = (max(
+            settings.titleTextSizeSp,
+            settings.artistTextSizeSp
+        ) * 0.45f).roundToInt().coerceIn(4, 16)
+        binding.progressRow.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = dp(progressGap)
+        }
     }
 
     private fun applyInsets() {
@@ -264,7 +286,7 @@ class MainActivity : AppCompatActivity() {
         binding.permissionContainer.isVisible = !hasAccess
 
         if (!hasAccess) {
-            lastTrackKey = ""
+            lastArtworkKey = ""
             lastArtwork = null
             clearBackground()
             return
@@ -350,13 +372,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateArtworkIfNeeded(state: PlayerUiState) {
-        val artworkChanged = state.trackKey != lastTrackKey ||
-            (lastArtwork == null && state.artwork != null)
-        if (!artworkChanged) return
-        lastTrackKey = state.trackKey
-        lastArtwork = state.artwork
-
+        if (state.artworkKey == lastArtworkKey) return
+        lastArtworkKey = state.artworkKey
+        val previousArtwork = lastArtwork
         val bitmap = state.artwork
+        lastArtwork = bitmap
+        if (bitmap === previousArtwork) return
+
+        binding.artworkView.animate().cancel()
         if (bitmap != null) {
             binding.artworkView.setImageBitmap(bitmap)
             binding.artworkView.alpha = 0f

@@ -41,11 +41,11 @@ data class AppSettings(
         const val LIKE_MAX = 72
         const val LIKE_DEFAULT = 48
 
-        const val TITLE_MIN = 16
+        const val TITLE_MIN = 10
         const val TITLE_MAX = 40
         const val TITLE_DEFAULT = 26
 
-        const val ARTIST_MIN = 10
+        const val ARTIST_MIN = 8
         const val ARTIST_MAX = 28
         const val ARTIST_DEFAULT = 16
     }

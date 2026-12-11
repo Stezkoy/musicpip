@@ -19,6 +19,7 @@ data class PlayerUiState(
     val title: String = "",
     val artist: String = "",
     val artwork: Bitmap? = null,
+    val artworkKey: String = "",
     val trackKey: String = "",
     val durationMs: Long = 0L,
     val positionMs: Long = 0L,
