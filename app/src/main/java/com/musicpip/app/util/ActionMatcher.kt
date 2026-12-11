@@ -68,6 +68,16 @@ object ActionMatcher {
             text.contains("remove from favourite")
     }
 
+    fun isUndoLike(value: CharSequence?): Boolean {
+        if (!isLike(value)) return false
+        val text = normalize(value)
+        return text.contains("undo") ||
+            text.contains("unlike") ||
+            text.contains("remove") ||
+            text.contains("убрать") ||
+            text.contains("отменить")
+    }
+
     fun isPlay(value: CharSequence?): Boolean {
         val text = normalize(value)
         return text.isNotEmpty() && playKeywords.any { text.contains(it) }

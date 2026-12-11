@@ -15,12 +15,17 @@ import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import android.util.LruCache
 import androidx.core.content.ContextCompat
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController as Media3Controller
+import androidx.media3.session.SessionToken
 import com.musicpip.app.BuildConfig
 import com.musicpip.app.R
 import com.musicpip.app.service.MediaNotificationListener
@@ -56,6 +61,8 @@ class MediaRepository private constructor(private val appContext: Context) {
         private const val MODE_ZVUK = "zvuk"
         private const val NOTIFICATION_DURATION_MIN_MS = 10_000L
         private const val ART_RETRY_MS = 5_000L
+        private const val YANDEX_LIKE_STATE =
+            "com.yandex.music.media.metadata.like_state"
 
         @Volatile
         private var instance: MediaRepository? = null
@@ -242,23 +249,39 @@ class MediaRepository private constructor(private val appContext: Context) {
         if (current.likeState == LikeState.UNSUPPORTED) return
         val source = selectedSource ?: return
         val playback = source.playbackState
-        val customAction = playback?.customActions?.firstOrNull {
+        val newLiked = current.likeState != LikeState.LIKED
+        val likeActions = playback?.customActions.orEmpty().filter {
             ActionMatcher.isLike(it.name) || ActionMatcher.isLike(it.action)
+        }
+        val undoAction = likeActions.firstOrNull {
+            ActionMatcher.isUndoLike(it.name) || ActionMatcher.isUndoLike(it.action)
+        }
+        val addAction = likeActions.firstOrNull {
+            !ActionMatcher.isUndoLike(it.name) && !ActionMatcher.isUndoLike(it.action)
+        }
+        val customAction = if (newLiked) {
+            addAction ?: undoAction
+        } else {
+            undoAction ?: addAction
         }
         val snapshot = snapshotFor(source)
         val notificationAction = snapshot?.actions?.firstOrNull { ActionMatcher.isLike(it) }
-        if (customAction == null && notificationAction == null) return
+        val hasYandexLike = source.metadata?.getString(YANDEX_LIKE_STATE) != null
+        if (customAction == null && notificationAction == null && !hasYandexLike) return
 
-        if (customAction != null) {
-            source.controller?.transportControls?.sendCustomAction(
-                customAction.action,
-                customAction.extras
-            )
-        } else if (notificationAction != null) {
-            if (!send(notificationAction)) return
+        val sent = when {
+            customAction != null -> {
+                source.controller?.transportControls?.sendCustomAction(
+                    customAction.action,
+                    customAction.extras
+                )
+                true
+            }
+            notificationAction != null -> send(notificationAction)
+            else -> sendMedia3Like(source, newLiked)
         }
+        if (!sent) return
 
-        val newLiked = current.likeState != LikeState.LIKED
         optimisticLike = newLiked
         optimisticTrackKey = current.trackKey
         _state.value = current.copy(
@@ -267,6 +290,57 @@ class MediaRepository private constructor(private val appContext: Context) {
         handler.postDelayed({
             if (started) refresh()
         }, 600L)
+    }
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun sendMedia3Like(source: Source, like: Boolean): Boolean {
+        val token = source.token ?: return false
+        val executor = ContextCompat.getMainExecutor(appContext)
+        val tokenFuture = SessionToken.createSessionToken(appContext, token)
+        tokenFuture.addListener({
+            val sessionToken = try {
+                tokenFuture.get()
+            } catch (_: Exception) {
+                null
+            } ?: return@addListener
+            val controllerFuture = Media3Controller.Builder(appContext, sessionToken).buildAsync()
+            controllerFuture.addListener({
+                val controller = try {
+                    controllerFuture.get()
+                } catch (_: Exception) {
+                    null
+                } ?: return@addListener
+                val commands = controller.availableSessionCommands.commands
+                Log.d(
+                    "MusicPIP",
+                    "Media3 like commands: ${commands.mapNotNull { it.customAction }}"
+                )
+                val exact = if (like) "actionLike" else "actionUndoLike"
+                val command = commands.firstOrNull { it.customAction == exact }
+                    ?: commands.firstOrNull {
+                        val name = it.customAction ?: return@firstOrNull false
+                        ActionMatcher.isLike(name) &&
+                            (if (like) {
+                                !ActionMatcher.isUndoLike(name)
+                            } else {
+                                ActionMatcher.isUndoLike(name)
+                            })
+                    }
+                if (command == null) {
+                    controller.release()
+                    return@addListener
+                }
+                try {
+                    val result = controller.sendCustomCommand(command, Bundle.EMPTY)
+                    result.addListener({
+                        controller.release()
+                    }, executor)
+                } catch (_: Exception) {
+                    controller.release()
+                }
+            }, executor)
+        }, executor)
+        return true
     }
 
     fun playerOptions(): List<PlayerOptionData> {
@@ -923,6 +997,14 @@ class MediaRepository private constructor(private val appContext: Context) {
         snapshot: NotificationSnapshot?,
         trackKey: String
     ): LikeState {
+        val yandexLikeState = metadata?.getString(YANDEX_LIKE_STATE)
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+        val yandexLiked: Boolean? = when (yandexLikeState) {
+            "liked" -> true
+            "neutral", "disliked" -> false
+            else -> null
+        }
         val rating = metadata?.getRating(MediaMetadata.METADATA_KEY_USER_RATING)
             ?: metadata?.getRating(MediaMetadata.METADATA_KEY_RATING)
         val ratingLiked: Boolean? = if (rating != null && rating.isRated) {
@@ -934,12 +1016,24 @@ class MediaRepository private constructor(private val appContext: Context) {
         } else {
             null
         }
-        val customAction = playback?.customActions?.firstOrNull {
+        val likeActions = playback?.customActions.orEmpty().filter {
             ActionMatcher.isLike(it.name) || ActionMatcher.isLike(it.action)
         }
+        val customAction = likeActions.firstOrNull()
+        val undoLikeAction = likeActions.firstOrNull {
+            ActionMatcher.isUndoLike(it.name) || ActionMatcher.isUndoLike(it.action)
+        }
+        val addLikeAction = likeActions.firstOrNull {
+            !ActionMatcher.isUndoLike(it.name) && !ActionMatcher.isUndoLike(it.action)
+        }
         val notificationAction = snapshot?.actions?.firstOrNull { ActionMatcher.isLike(it) }
-        val hasLikeAction = customAction != null || notificationAction != null
+        val hasLikeAction = customAction != null ||
+            notificationAction != null ||
+            yandexLikeState != null
         if (!hasLikeAction) return LikeState.UNSUPPORTED
+        if (yandexLiked != null) {
+            return if (yandexLiked) LikeState.LIKED else LikeState.NOT_LIKED
+        }
         if (ratingLiked != null) {
             return if (ratingLiked) LikeState.LIKED else LikeState.NOT_LIKED
         }
@@ -949,6 +1043,7 @@ class MediaRepository private constructor(private val appContext: Context) {
         if (notificationAction != null && ActionMatcher.impliesLiked(notificationAction)) {
             return LikeState.LIKED
         }
+        if (undoLikeAction != null && addLikeAction == null) return LikeState.LIKED
         return LikeState.NOT_LIKED
     }
 
