@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MusicPip" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/white</item>
+        <item name="colorOnPrimary">@color/on_light</item>
+        <item name="colorSecondary">@color/heart_liked</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="android:colorBackground">@color/background_dark</item>
+        <item name="colorSurface">@color/popup_background</item>
+        <item name="colorOnSurface">@color/white</item>
+        <item name="colorSurfaceVariant">#FF26262E</item>
+        <item name="colorOnSurfaceVariant">#FFB8B8C2</item>
+        <item name="colorOutline">#66FFFFFF</item>
+        <item name="colorOutlineVariant">#33FFFFFF</item>
+
+        <item name="android:windowBackground">@drawable/bg_default</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="fontFamily">sans-serif</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.MusicPip.Artwork" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
+    </style>
+</resources>

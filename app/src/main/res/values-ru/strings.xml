@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MusicPIP</string>
+    <string name="notification_listener_description">Управление музыкой в мини-плеере</string>
+
+    <string name="permission_title">Нужен доступ к уведомлениям</string>
+    <string name="permission_description">Чтобы видеть, что играет, и управлять плеером, разрешите MusicPIP доступ к уведомлениям. Приложение читает только медиа-уведомления.</string>
+    <string name="permission_button">Открыть настройки</string>
+    <string name="permission_hint">Настройки → Приложения → Специальный доступ → Доступ к уведомлениям</string>
+    <string name="permission_open_error">Не удалось открыть настройки. Откройте вручную: Настройки → Приложения → Специальный доступ → Доступ к уведомлениям.</string>
+
+    <string name="player_universal">Универсальный</string>
+    <string name="player_yandex">Яндекс Музыка</string>
+    <string name="player_automatic">Автоматически</string>
+    <string name="player_current">Сейчас: %1$s</string>
+    <string name="player_not_installed">Не установлена</string>
+
+    <string name="empty_no_player_title">Нет активного плеера</string>
+    <string name="empty_no_player_subtitle">Запустите музыку в любом плеере</string>
+    <string name="empty_yandex_title">Яндекс Музыка не играет</string>
+    <string name="empty_yandex_subtitle">Запустите музыку в Яндекс Музыке</string>
+    <string name="empty_yandex_missing_title">Яндекс Музыка не установлена</string>
+    <string name="empty_yandex_missing_subtitle">Установите приложение или выберите «Универсальный»</string>
+
+    <string name="like">Нравится</string>
+    <string name="unlike">Убрать лайк</string>
+    <string name="previous_track">Предыдущий трек</string>
+    <string name="next_track">Следующий трек</string>
+    <string name="play">Воспроизвести</string>
+    <string name="pause">Пауза</string>
+    <string name="choose_player">Выбрать плеер</string>
+
+    <string name="diagnostics">Диагностика</string>
+    <string name="diagnostics_copy">Копировать</string>
+    <string name="diagnostics_copied">Скопировано</string>
+    <string name="diagnostics_refresh">Обновить</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_back">Назад</string>
+    <string name="settings_appearance">Внешний вид</string>
+    <string name="settings_hide_artwork">Скрывать обложку</string>
+    <string name="settings_blur">Сила размытия фона</string>
+    <string name="settings_dim">Затемнение фона</string>
+    <string name="settings_buttons">Размеры кнопок</string>
+    <string name="settings_play_size">Воспроизведение / пауза</string>
+    <string name="settings_skip_size">Переключение треков</string>
+    <string name="settings_like_size">Сердечко</string>
+    <string name="settings_reset">Сбросить настройки</string>
+    <string name="settings_hint">Изменения сохраняются сразу. Вернись назад, чтобы увидеть результат.</string>
+    <string name="settings_value_percent">%1$d%%</string>
+    <string name="settings_value_dp">%1$d dp</string>
+</resources>

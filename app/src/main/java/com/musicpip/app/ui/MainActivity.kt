@@ -1,0 +1,451 @@
+package com.musicpip.app.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.Toast
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.ListPopupWindow
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.musicpip.app.R
+import com.musicpip.app.data.AppSettings
+import com.musicpip.app.data.LikeState
+import com.musicpip.app.data.NotificationAccess
+import com.musicpip.app.data.PlayerUiState
+import com.musicpip.app.data.SettingsStore
+import com.musicpip.app.databinding.ActivityMainBinding
+import com.musicpip.app.util.BitmapUtils
+import com.musicpip.app.util.TimeUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private val viewModel: MainViewModel by viewModels()
+
+    private var activeBackground: ImageView? = null
+    private var backgroundGeneration = 0
+    private var lastTrackKey = ""
+    private var lastArtwork: Bitmap? = null
+    private var lastHeaderKey = ""
+    private var lastPositionText = ""
+    private var lastDurationText = ""
+    private var lastControlsSignature = ""
+    private var settings = AppSettings()
+    private var lastState: PlayerUiState? = null
+    private var swipeStartX = 0f
+    private var swipeStartY = 0f
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        settings = SettingsStore.read(this)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        activeBackground = binding.backgroundB
+
+        applySettingsToUi()
+        applyInsets()
+        setupClickListeners()
+        setupArtworkGestures()
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.collect { render(it) }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val latestSettings = SettingsStore.read(this)
+        if (latestSettings != settings) {
+            settings = latestSettings
+            applySettingsToUi()
+            lastState?.let { state ->
+                lastArtwork = null
+                lastTrackKey = ""
+                render(state)
+            }
+        }
+        viewModel.refreshAccess()
+    }
+
+    override fun onStop() {
+        viewModel.stop()
+        super.onStop()
+    }
+
+    private fun setupClickListeners() {
+        binding.playerSelector.setOnClickListener { showPlayerPopup() }
+        binding.likeButton.setOnClickListener { viewModel.toggleLike() }
+        binding.playPauseButton.setOnClickListener { viewModel.playPause() }
+        binding.previousButton.setOnClickListener { viewModel.previous() }
+        binding.nextButton.setOnClickListener { viewModel.next() }
+        binding.permissionButton.setOnClickListener { openNotificationAccessSettings() }
+    }
+
+    private fun setupArtworkGestures() {
+        binding.artArea.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    swipeStartX = event.x
+                    swipeStartY = event.y
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.x - swipeStartX
+                    val dy = event.y - swipeStartY
+                    if (abs(dx) >= dp(56) && abs(dx) > abs(dy) * 1.5f) {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        if (dx < 0) {
+                            viewModel.next()
+                        } else {
+                            viewModel.previous()
+                        }
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    private fun applySettingsToUi() {
+        binding.scrim.alpha = settings.backgroundDim / 100f
+        binding.squareArt.isVisible = !settings.hideArtwork
+
+        val likeSize = dp(settings.likeSizeDp)
+        val topHeight = max(dp(48), likeSize)
+        binding.topRow.updateLayoutParams { height = topHeight }
+        binding.playerSelector.updateLayoutParams { height = topHeight }
+        binding.likeButton.updateLayoutParams {
+            width = likeSize
+            height = likeSize
+        }
+        val likeIcon = (likeSize * 0.58f).roundToInt()
+        val likePadding = ((likeSize - likeIcon) / 2).coerceAtLeast(0)
+        binding.likeButton.setPadding(likePadding, likePadding, likePadding, likePadding)
+
+        val playSize = dp(settings.playPauseSizeDp)
+        binding.playPauseButton.updateLayoutParams {
+            width = playSize
+            height = playSize
+        }
+        val playIcon = (playSize * 0.44f).roundToInt()
+        binding.playPauseIcon.updateLayoutParams {
+            width = playIcon
+            height = playIcon
+        }
+        binding.controlsRow.updateLayoutParams {
+            height = max(dp(92), playSize + dp(16))
+        }
+
+        val skipSize = dp(settings.skipSizeDp)
+        val skipIcon = (skipSize * 0.6f).roundToInt()
+        val skipPadding = ((skipSize - skipIcon) / 2).coerceAtLeast(0)
+        listOf(binding.previousButton, binding.nextButton).forEach { button ->
+            button.updateLayoutParams {
+                width = skipSize
+                height = skipSize
+            }
+            button.setPadding(skipPadding, skipPadding, skipPadding, skipPadding)
+        }
+    }
+
+    private fun applyInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout()
+            )
+            binding.contentContainer.setPadding(
+                dp(16) + bars.left,
+                dp(8) + bars.top,
+                dp(16) + bars.right,
+                dp(8) + bars.bottom
+            )
+            binding.permissionContainer.setPadding(
+                dp(24) + bars.left,
+                dp(24) + bars.top,
+                dp(24) + bars.right,
+                dp(24) + bars.bottom
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+    }
+
+    private fun render(state: PlayerUiState) {
+        lastState = state
+        val hasAccess = state.hasNotificationAccess
+        binding.contentContainer.isVisible = hasAccess
+        binding.permissionContainer.isVisible = !hasAccess
+
+        if (!hasAccess) {
+            lastTrackKey = ""
+            lastArtwork = null
+            clearBackground()
+            return
+        }
+
+        updateHeader(state)
+        updateLike(state)
+        updateTrackText(state)
+        updateArtworkIfNeeded(state)
+        updateProgress(state)
+        updateControls(state)
+    }
+
+    private fun updateHeader(state: PlayerUiState) {
+        val key = buildString {
+            append(state.mode.prefValue).append('|')
+            append(state.sourcePackage).append('|')
+            append(state.headerTitle).append('|')
+            append(state.yandexInstalled)
+        }
+        if (key == lastHeaderKey) return
+        lastHeaderKey = key
+        binding.playerName.text = state.headerTitle
+        binding.playerIcon.setImageDrawable(
+            state.headerIcon ?: ContextCompat.getDrawable(this, R.drawable.ic_universal)
+        )
+    }
+
+    private fun updateLike(state: PlayerUiState) {
+        val visible = state.hasSession && state.likeState != LikeState.UNSUPPORTED
+        binding.likeButton.isVisible = visible
+        if (!visible) return
+        val liked = state.likeState == LikeState.LIKED
+        binding.likeButton.setImageResource(
+            if (liked) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline
+        )
+        val tint = ContextCompat.getColor(
+            this,
+            if (liked) R.color.heart_liked else R.color.white
+        )
+        binding.likeButton.imageTintList = ColorStateList.valueOf(tint)
+        binding.likeButton.contentDescription =
+            getString(if (liked) R.string.unlike else R.string.like)
+    }
+
+    private fun updateTrackText(state: PlayerUiState) {
+        val title = if (state.hasSession) state.title else state.emptyTitle
+        val artist = if (state.hasSession) state.artist else state.emptySubtitle
+
+        if (binding.trackTitle.text?.toString() != title) {
+            binding.trackTitle.animate().cancel()
+            binding.trackTitle.alpha = 0f
+            binding.trackTitle.text = title
+            binding.trackTitle.animate().alpha(1f).setDuration(180L).start()
+        }
+
+        val artistVisible = artist.isNotBlank()
+        if (binding.trackArtist.isVisible != artistVisible) {
+            binding.trackArtist.isVisible = artistVisible
+        }
+        if (artistVisible) {
+            if (binding.trackArtist.text?.toString() != artist) {
+                binding.trackArtist.animate().cancel()
+                binding.trackArtist.alpha = 0f
+                binding.trackArtist.text = artist
+                binding.trackArtist.animate().alpha(1f).setDuration(180L).start()
+            }
+        } else if (binding.trackArtist.text?.isNotEmpty() == true) {
+            binding.trackArtist.text = ""
+        }
+    }
+
+    private fun updateArtworkIfNeeded(state: PlayerUiState) {
+        val artworkChanged = state.trackKey != lastTrackKey || state.artwork !== lastArtwork
+        if (!artworkChanged) return
+        lastTrackKey = state.trackKey
+        lastArtwork = state.artwork
+
+        val bitmap = state.artwork
+        if (bitmap != null) {
+            binding.artworkView.setImageBitmap(bitmap)
+            binding.artworkView.alpha = 0f
+            binding.artworkView.animate().alpha(1f).setDuration(220L).start()
+            binding.artPlaceholderIcon.isVisible = false
+            startBackgroundBlur(bitmap)
+        } else {
+            binding.artworkView.setImageDrawable(null)
+            binding.artPlaceholderIcon.isVisible = true
+            clearBackground()
+        }
+    }
+
+    private fun startBackgroundBlur(bitmap: Bitmap) {
+        backgroundGeneration++
+        val generation = backgroundGeneration
+        val strength = settings.blurStrength.coerceIn(0, 100)
+        if (strength == 0) {
+            crossfadeBackground(bitmap)
+            return
+        }
+        val radius = (strength * 75 / 100).coerceAtLeast(1)
+        val passes = (2 + strength / 50).coerceIn(2, 4)
+        lifecycleScope.launch {
+            val blurred = withContext(Dispatchers.Default) {
+                BitmapUtils.blur(bitmap, 768, radius, passes)
+            }
+            if (generation != backgroundGeneration) return@launch
+            crossfadeBackground(blurred)
+        }
+    }
+
+    private fun crossfadeBackground(bitmap: Bitmap) {
+        val current = activeBackground
+        val next = if (current === binding.backgroundA) {
+            binding.backgroundB
+        } else {
+            binding.backgroundA
+        }
+        next.setImageBitmap(bitmap)
+        next.alpha = 0f
+        next.animate().alpha(1f).setDuration(350L).start()
+        current?.animate()?.alpha(0f)?.setDuration(350L)?.start()
+        activeBackground = next
+    }
+
+    private fun clearBackground() {
+        backgroundGeneration++
+        binding.backgroundA.animate().alpha(0f).setDuration(250L).start()
+        binding.backgroundB.animate().alpha(0f).setDuration(250L).start()
+        activeBackground = null
+    }
+
+    private fun updateProgress(state: PlayerUiState) {
+        val visible = state.hasSession && state.durationMs > 0L
+        binding.progressRow.isVisible = visible
+        if (!visible) return
+
+        val duration = state.durationMs
+        val position = state.positionMs.coerceIn(0L, duration)
+        val progress = ((position.toDouble() / duration.toDouble()) * 1000.0)
+            .toInt()
+            .coerceIn(0, 1000)
+        if (binding.progressBar.progress != progress) {
+            binding.progressBar.progress = progress
+        }
+
+        val positionText = TimeUtils.format(position)
+        if (lastPositionText != positionText) {
+            lastPositionText = positionText
+            binding.positionTime.text = positionText
+        }
+        val durationText = TimeUtils.format(duration)
+        if (lastDurationText != durationText) {
+            lastDurationText = durationText
+            binding.durationTime.text = durationText
+        }
+    }
+
+    private fun updateControls(state: PlayerUiState) {
+        val hasSession = state.hasSession
+        val canPlay = hasSession && state.canPlayPause
+        val canPrevious = hasSession && state.canSkipPrevious
+        val canNext = hasSession && state.canSkipNext
+
+        binding.playPauseButton.isEnabled = canPlay
+        binding.playPauseButton.alpha = if (canPlay) 1f else 0.35f
+        binding.previousButton.isEnabled = canPrevious
+        binding.previousButton.alpha = if (canPrevious) 0.9f else 0.35f
+        binding.nextButton.isEnabled = canNext
+        binding.nextButton.alpha = if (canNext) 0.9f else 0.35f
+
+        val playIcon = if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+        val playDescription = getString(if (state.isPlaying) R.string.pause else R.string.play)
+        val signature = "$playIcon|$playDescription|$canPlay|$canPrevious|$canNext"
+        if (signature != lastControlsSignature) {
+            lastControlsSignature = signature
+            binding.playPauseIcon.setImageResource(playIcon)
+            binding.playPauseButton.contentDescription = playDescription
+        }
+    }
+
+    private fun showPlayerPopup() {
+        val options = viewModel.playerOptions()
+        if (options.isEmpty()) return
+
+        val adapter = PlayerOptionsAdapter(this, options)
+        val popup = ListPopupWindow(this)
+        popup.anchorView = binding.playerSelector
+        popup.setAdapter(adapter)
+        val availableWidth = binding.root.width - dp(24)
+        val width = min(dp(280), availableWidth).coerceAtLeast(dp(200))
+        popup.setWidth(width)
+        popup.setHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
+        popup.setModal(true)
+        popup.setBackgroundDrawable(ContextCompat.getDrawable(this, R.drawable.bg_popup))
+        popup.setInputMethodMode(ListPopupWindow.INPUT_METHOD_NOT_NEEDED)
+        popup.setDropDownGravity(Gravity.START)
+        popup.setVerticalOffset(dp(2))
+        popup.setOnItemClickListener { _, _, position, _ ->
+            val option = options.getOrNull(position)
+            popup.dismiss()
+            if (option != null) {
+                if (option.id == "settings") {
+                    startActivity(Intent(this, SettingsActivity::class.java))
+                } else {
+                    viewModel.setMode(option.id)
+                }
+            }
+        }
+        popup.show()
+    }
+
+    private fun openNotificationAccessSettings() {
+        try {
+            startActivity(NotificationAccess.settingsIntent())
+        } catch (_: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Exception) {
+                // Nothing else we can do here.
+            }
+            Toast.makeText(this, R.string.permission_open_error, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).roundToInt()
+}

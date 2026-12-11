@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MusicPIP</string>
+    <string name="notification_listener_description">Control music from the mini-player</string>
+
+    <string name="permission_title">Notification access required</string>
+    <string name="permission_description">To see what is playing and control playback, allow MusicPIP access to notifications. The app reads only media notifications.</string>
+    <string name="permission_button">Open settings</string>
+    <string name="permission_hint">Settings → Apps → Special access → Notification access</string>
+    <string name="permission_open_error">Could not open settings. Open manually: Settings → Apps → Special access → Notification access.</string>
+
+    <string name="player_universal">Universal</string>
+    <string name="player_yandex">Yandex Music</string>
+    <string name="player_automatic">Automatic</string>
+    <string name="player_current">Now: %1$s</string>
+    <string name="player_not_installed">Not installed</string>
+
+    <string name="empty_no_player_title">No active player</string>
+    <string name="empty_no_player_subtitle">Start music in any player</string>
+    <string name="empty_yandex_title">Yandex Music is not playing</string>
+    <string name="empty_yandex_subtitle">Start music in Yandex Music</string>
+    <string name="empty_yandex_missing_title">Yandex Music is not installed</string>
+    <string name="empty_yandex_missing_subtitle">Install it or choose Universal</string>
+
+    <string name="like">Like</string>
+    <string name="unlike">Remove like</string>
+    <string name="previous_track">Previous track</string>
+    <string name="next_track">Next track</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="choose_player">Choose player</string>
+
+    <string name="diagnostics">Diagnostics</string>
+    <string name="diagnostics_copy">Copy</string>
+    <string name="diagnostics_copied">Copied</string>
+    <string name="diagnostics_refresh">Refresh</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_hide_artwork">Hide artwork</string>
+    <string name="settings_blur">Background blur strength</string>
+    <string name="settings_dim">Background dim</string>
+    <string name="settings_buttons">Button sizes</string>
+    <string name="settings_play_size">Play / pause</string>
+    <string name="settings_skip_size">Previous / next</string>
+    <string name="settings_like_size">Heart</string>
+    <string name="settings_reset">Reset settings</string>
+    <string name="settings_hint">Changes are saved immediately. Go back to see the result.</string>
+    <string name="settings_value_percent">%1$d%%</string>
+    <string name="settings_value_dp">%1$d dp</string>
+</resources>

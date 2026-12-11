@@ -1,0 +1,1021 @@
+package com.musicpip.app.data
+
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Drawable
+import android.media.MediaMetadata
+import android.media.Rating
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.service.notification.StatusBarNotification
+import android.util.LruCache
+import androidx.core.content.ContextCompat
+import com.musicpip.app.BuildConfig
+import com.musicpip.app.R
+import com.musicpip.app.service.MediaNotificationListener
+import com.musicpip.app.util.ActionMatcher
+import com.musicpip.app.util.BitmapUtils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.Locale
+import kotlin.math.abs
+
+class MediaRepository private constructor(private val appContext: Context) {
+
+    companion object {
+        const val YANDEX_PACKAGE = "ru.yandex.music"
+        private const val PREFS = "musicpip"
+        private const val KEY_MODE = "player_mode"
+        private const val MODE_UNIVERSAL = "universal"
+        private const val MODE_YANDEX = "yandex"
+        private const val NOTIFICATION_DURATION_MIN_MS = 10_000L
+
+        @Volatile
+        private var instance: MediaRepository? = null
+
+        fun get(context: Context): MediaRepository {
+            return instance ?: synchronized(this) {
+                instance ?: MediaRepository(context.applicationContext).also { instance = it }
+            }
+        }
+    }
+
+    private val prefs: SharedPreferences =
+        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val appInfo = AppInfoCache(appContext)
+    private val handler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val sessionManager =
+        appContext.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+    private val listenerComponent =
+        ComponentName(appContext, MediaNotificationListener::class.java)
+
+    private var mode: PlayerMode = PlayerMode.fromPref(prefs.getString(KEY_MODE, null))
+    private var started = false
+
+    private val _state = MutableStateFlow(
+        PlayerUiState(
+            hasNotificationAccess = false,
+            mode = mode,
+            yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE)
+        )
+    )
+    val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    private val activeSources = LinkedHashMap<String, Source>()
+    private val notificationSources = LinkedHashMap<String, Source>()
+    private val activeCallbacks = HashMap<String, MediaController.Callback>()
+    private val notificationCallbacks = HashMap<String, MediaController.Callback>()
+    private val notificationSnapshots = LinkedHashMap<String, NotificationSnapshot>()
+    private val failedArtUris = HashSet<String>()
+
+    private var selectedSource: Source? = null
+    private var tickerJob: Job? = null
+    private var optimisticLike: Boolean? = null
+    private var optimisticTrackKey: String? = null
+
+    private val artUriCache = LruCache<String, Bitmap>(4)
+    private var loadingArtUri: String? = null
+    private var artLoadJob: Job? = null
+
+    private val activeSessionsListener = MediaSessionManager.OnActiveSessionsChangedListener {
+        if (!started) return@OnActiveSessionsChangedListener
+        refreshActiveSessions()
+        rebuildNotificationSources()
+        refresh()
+    }
+
+    private class Source(
+        val packageName: String,
+        val controller: MediaController?,
+        var notification: NotificationSnapshot?,
+        val fromActiveSession: Boolean,
+        val label: String,
+        val icon: Drawable?,
+        val token: MediaSession.Token?
+    ) {
+        val playbackState: PlaybackState? get() = controller?.playbackState
+        val metadata: MediaMetadata? get() = controller?.metadata
+    }
+
+    fun start() {
+        if (!NotificationAccess.isGranted(appContext)) {
+            stopInternal()
+            _state.value = noAccessState()
+            return
+        }
+        if (started) {
+            refresh()
+            return
+        }
+        started = true
+        try {
+            sessionManager?.addOnActiveSessionsChangedListener(
+                activeSessionsListener,
+                listenerComponent,
+                handler
+            )
+            refreshActiveSessions()
+            rebuildNotificationSources()
+            refresh()
+        } catch (_: SecurityException) {
+            stopInternal()
+            _state.value = noAccessState()
+        }
+    }
+
+    fun refreshAccess() {
+        if (!NotificationAccess.isGranted(appContext)) {
+            stopInternal()
+            _state.value = noAccessState()
+        } else {
+            start()
+        }
+    }
+
+    fun stop() {
+        stopInternal()
+    }
+
+    fun setMode(modeId: String) {
+        val newMode = PlayerMode.fromPref(modeId)
+        if (mode == newMode) return
+        mode = newMode
+        prefs.edit().putString(KEY_MODE, newMode.prefValue).apply()
+        selectedSource = null
+        optimisticLike = null
+        optimisticTrackKey = null
+        if (started) {
+            refresh()
+        } else {
+            _state.value = _state.value.copy(mode = newMode)
+        }
+    }
+
+    fun playPause() {
+        val source = selectedSource ?: return
+        val controller = source.controller
+        if (controller != null) {
+            val playbackState = controller.playbackState
+            if (playbackState?.state == PlaybackState.STATE_PLAYING ||
+                playbackState?.state == PlaybackState.STATE_BUFFERING
+            ) {
+                controller.transportControls.pause()
+            } else {
+                controller.transportControls.play()
+            }
+            return
+        }
+        val snapshot = snapshotFor(source) ?: return
+        val playing = _state.value.isPlaying
+        val action = snapshot.actions.firstOrNull {
+            if (playing) ActionMatcher.isPause(it.title) else ActionMatcher.isPlay(it.title)
+        } ?: snapshot.actions.firstOrNull { ActionMatcher.isPlayPause(it) }
+        send(action)
+    }
+
+    fun next() {
+        val source = selectedSource ?: return
+        val controller = source.controller
+        if (controller != null) {
+            controller.transportControls.skipToNext()
+            return
+        }
+        send(snapshotFor(source)?.actions?.firstOrNull { ActionMatcher.isNext(it.title) })
+    }
+
+    fun previous() {
+        val source = selectedSource ?: return
+        val controller = source.controller
+        if (controller != null) {
+            controller.transportControls.skipToPrevious()
+            return
+        }
+        send(snapshotFor(source)?.actions?.firstOrNull { ActionMatcher.isPrevious(it.title) })
+    }
+
+    fun toggleLike() {
+        val current = _state.value
+        if (current.likeState == LikeState.UNSUPPORTED) return
+        val source = selectedSource ?: return
+        val playback = source.playbackState
+        val customAction = playback?.customActions?.firstOrNull {
+            ActionMatcher.isLike(it.name) || ActionMatcher.isLike(it.action)
+        }
+        val snapshot = snapshotFor(source)
+        val notificationAction = snapshot?.actions?.firstOrNull { ActionMatcher.isLike(it) }
+        if (customAction == null && notificationAction == null) return
+
+        if (customAction != null) {
+            source.controller?.transportControls?.sendCustomAction(
+                customAction.action,
+                customAction.extras
+            )
+        } else if (notificationAction != null) {
+            if (!send(notificationAction)) return
+        }
+
+        val newLiked = current.likeState != LikeState.LIKED
+        optimisticLike = newLiked
+        optimisticTrackKey = current.trackKey
+        _state.value = current.copy(
+            likeState = if (newLiked) LikeState.LIKED else LikeState.NOT_LIKED
+        )
+        handler.postDelayed({
+            if (started) refresh()
+        }, 600L)
+    }
+
+    fun playerOptions(): List<PlayerOptionData> {
+        val current = _state.value
+        val yandexInstalled = current.yandexInstalled
+        val universalSubtitle = current.playingSourceLabel
+            ?.let { appContext.getString(R.string.player_current, it) }
+            ?: appContext.getString(R.string.player_automatic)
+        val yandexTitle = if (yandexInstalled) {
+            appInfo.label(YANDEX_PACKAGE)
+        } else {
+            appContext.getString(R.string.player_yandex)
+        }
+        val options = mutableListOf(
+            PlayerOptionData(
+                id = MODE_UNIVERSAL,
+                title = appContext.getString(R.string.player_universal),
+                subtitle = universalSubtitle,
+                icon = genericIcon(),
+                selected = mode == PlayerMode.UNIVERSAL,
+                enabled = true
+            ),
+            PlayerOptionData(
+                id = MODE_YANDEX,
+                title = yandexTitle,
+                subtitle = if (yandexInstalled) {
+                    null
+                } else {
+                    appContext.getString(R.string.player_not_installed)
+                },
+                icon = if (yandexInstalled) appInfo.icon(YANDEX_PACKAGE) else musicIcon(),
+                selected = mode == PlayerMode.YANDEX,
+                enabled = yandexInstalled
+            )
+        )
+        options += PlayerOptionData(
+            id = "settings",
+            title = appContext.getString(R.string.settings_title),
+            subtitle = null,
+            icon = ContextCompat.getDrawable(appContext, R.drawable.ic_settings),
+            selected = false,
+            enabled = true
+        )
+        return options
+    }
+
+    fun diagnostics(): String {
+        val current = _state.value
+        return buildString {
+            appendLine("MusicPIP ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE})")
+            appendLine("Notification access: ${NotificationAccess.isGranted(appContext)}")
+            appendLine("Mode: ${mode.prefValue}")
+            appendLine("Started: $started")
+            appendLine("Selected: ${selectedSource?.packageName ?: "-"}")
+            appendLine("Has session: ${current.hasSession}")
+            appendLine("Playing source: ${current.playingSourceLabel ?: "-"}")
+            appendLine()
+            appendLine("Active sessions:")
+            if (activeSources.isEmpty()) appendLine("  (none)")
+            activeSources.values.forEach { describeSource(this, it) }
+            appendLine()
+            appendLine("Notification controls:")
+            if (notificationSources.isEmpty()) appendLine("  (none)")
+            notificationSources.values.forEach { describeSource(this, it) }
+            appendLine()
+            appendLine("Notifications:")
+            if (notificationSnapshots.isEmpty()) appendLine("  (none)")
+            notificationSnapshots.values.forEach { snapshot ->
+                appendLine("• ${snapshot.packageName} id=${snapshot.id} token=${snapshot.token != null}")
+                appendLine("  title=${snapshot.title}")
+                appendLine("  text=${snapshot.text}")
+                appendLine("  actions=${snapshot.actions.joinToString { "${it.title}[${it.semanticAction}]" }}")
+                appendLine("  progress=${snapshot.progress}/${snapshot.progressMax} playing=${snapshot.isPlayingGuess}")
+            }
+        }
+    }
+
+    fun onListenerConnected(activeNotifications: List<StatusBarNotification>) {
+        handler.post {
+            notificationSnapshots.clear()
+            for (sbn in activeNotifications) {
+                val snapshot = try {
+                    NotificationParser.parse(appContext, sbn)
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+                notificationSnapshots[snapshot.packageName] = snapshot
+            }
+            if (started) {
+                rebuildNotificationSources()
+                refresh()
+            }
+        }
+    }
+
+    fun onNotificationPosted(sbn: StatusBarNotification) {
+        handler.post {
+            val snapshot = try {
+                NotificationParser.parse(appContext, sbn)
+            } catch (_: Exception) {
+                null
+            } ?: return@post
+            notificationSnapshots[snapshot.packageName] = snapshot
+            if (started) {
+                rebuildNotificationSources()
+                refresh()
+            }
+        }
+    }
+
+    fun onNotificationRemoved(sbn: StatusBarNotification) {
+        handler.post {
+            val existing = notificationSnapshots[sbn.packageName] ?: return@post
+            if (existing.id != sbn.id) return@post
+            notificationSnapshots.remove(sbn.packageName)
+            if (started) {
+                rebuildNotificationSources()
+                refresh()
+            }
+        }
+    }
+
+    fun onListenerDisconnected() {
+        handler.post {
+            notificationSnapshots.clear()
+            if (started) {
+                rebuildNotificationSources()
+                refresh()
+            }
+        }
+    }
+
+    private fun stopInternal() {
+        if (!started) return
+        started = false
+        try {
+            sessionManager?.removeOnActiveSessionsChangedListener(activeSessionsListener)
+        } catch (_: Exception) {
+            // Ignore: listener might already be gone.
+        }
+        unregisterAllCallbacks()
+        activeSources.clear()
+        notificationSources.clear()
+        selectedSource = null
+        cancelTicker()
+        artLoadJob?.cancel()
+        artLoadJob = null
+        loadingArtUri = null
+    }
+
+    private fun unregisterAllCallbacks() {
+        activeCallbacks.forEach { (pkg, callback) ->
+            activeSources[pkg]?.controller?.unregisterCallback(callback)
+        }
+        notificationCallbacks.forEach { (pkg, callback) ->
+            notificationSources[pkg]?.controller?.unregisterCallback(callback)
+        }
+        activeCallbacks.clear()
+        notificationCallbacks.clear()
+    }
+
+    private fun unregisterActiveCallbacks() {
+        activeCallbacks.forEach { (pkg, callback) ->
+            activeSources[pkg]?.controller?.unregisterCallback(callback)
+        }
+        activeCallbacks.clear()
+    }
+
+    private fun refreshActiveSessions() {
+        if (!started) return
+        val controllers = try {
+            sessionManager?.getActiveSessions(listenerComponent).orEmpty()
+        } catch (_: SecurityException) {
+            stopInternal()
+            _state.value = noAccessState()
+            return
+        }
+
+        unregisterActiveCallbacks()
+        activeSources.clear()
+
+        val byPackage = LinkedHashMap<String, MediaController>()
+        for (controller in controllers) {
+            try {
+                val packageName = controller.packageName
+                if (packageName.isNullOrBlank()) continue
+                val current = byPackage[packageName]
+                if (current == null || preferController(controller, current)) {
+                    byPackage[packageName] = controller
+                }
+            } catch (_: Exception) {
+                // A session can disappear between getActiveSessions() and this call.
+            }
+        }
+
+        for ((packageName, controller) in byPackage) {
+            try {
+                val callback = createControllerCallback()
+                controller.registerCallback(callback, handler)
+                val source = Source(
+                    packageName = packageName,
+                    controller = controller,
+                    notification = notificationSnapshots[packageName],
+                    fromActiveSession = true,
+                    label = appInfo.label(packageName),
+                    icon = appInfo.icon(packageName),
+                    token = controller.sessionToken
+                )
+                activeSources[packageName] = source
+                activeCallbacks[packageName] = callback
+            } catch (_: Exception) {
+                // Ignore broken sessions, the next refresh will clean them up.
+            }
+        }
+    }
+
+    private fun preferController(candidate: MediaController, current: MediaController): Boolean {
+        val candidatePlaying = candidate.playbackState?.state == PlaybackState.STATE_PLAYING
+        val currentPlaying = current.playbackState?.state == PlaybackState.STATE_PLAYING
+        if (candidatePlaying != currentPlaying) return candidatePlaying
+        val candidateHasMetadata = candidate.metadata != null
+        val currentHasMetadata = current.metadata != null
+        if (candidateHasMetadata != currentHasMetadata) return candidateHasMetadata
+        return false
+    }
+
+    private fun createControllerCallback(): MediaController.Callback =
+        object : MediaController.Callback() {
+            override fun onPlaybackStateChanged(state: PlaybackState?) {
+                if (started) refresh()
+            }
+
+            override fun onMetadataChanged(metadata: MediaMetadata?) {
+                if (started) refresh()
+            }
+
+            override fun onSessionDestroyed() {
+                if (!started) return
+                handler.post {
+                    if (!started) return@post
+                    refreshActiveSessions()
+                    rebuildNotificationSources()
+                    refresh()
+                }
+            }
+        }
+
+    private fun rebuildNotificationSources() {
+        if (!started) return
+
+        val toRemove = notificationSources.keys.filter { packageName ->
+            activeSources.containsKey(packageName) ||
+                !notificationSnapshots.containsKey(packageName)
+        }
+        for (packageName in toRemove) {
+            notificationCallbacks.remove(packageName)?.let { callback ->
+                notificationSources[packageName]?.controller?.unregisterCallback(callback)
+            }
+            notificationSources.remove(packageName)
+        }
+
+        for ((packageName, snapshot) in notificationSnapshots) {
+            if (activeSources.containsKey(packageName)) continue
+            val existing = notificationSources[packageName]
+            if (existing != null && existing.token == snapshot.token) {
+                existing.notification = snapshot
+                continue
+            }
+            if (existing != null) {
+                notificationCallbacks.remove(packageName)?.let { callback ->
+                    existing.controller?.unregisterCallback(callback)
+                }
+                notificationSources.remove(packageName)
+            }
+
+            val controller = snapshot.token?.let { token ->
+                try {
+                    MediaController(appContext, token)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            val source = Source(
+                packageName = packageName,
+                controller = controller,
+                notification = snapshot,
+                fromActiveSession = false,
+                label = appInfo.label(packageName),
+                icon = appInfo.icon(packageName),
+                token = snapshot.token
+            )
+            notificationSources[packageName] = source
+            if (controller != null) {
+                try {
+                    val callback = createControllerCallback()
+                    controller.registerCallback(callback, handler)
+                    notificationCallbacks[packageName] = callback
+                } catch (_: Exception) {
+                    // The session can die while we are wiring it up.
+                }
+            }
+        }
+    }
+
+    private fun refresh() {
+        if (!started) return
+        if (!NotificationAccess.isGranted(appContext)) {
+            stopInternal()
+            _state.value = noAccessState()
+            return
+        }
+
+        activeSources.values.forEach { source ->
+            source.notification = notificationSnapshots[source.packageName]
+        }
+
+        val candidates = LinkedHashMap<String, Source>()
+        activeSources.forEach { (packageName, source) -> candidates[packageName] = source }
+        notificationSources.forEach { (packageName, source) ->
+            if (!candidates.containsKey(packageName)) candidates[packageName] = source
+        }
+        val candidateList = candidates.values.toList()
+
+        val playingSource = candidateList.firstOrNull { isPlaying(it) }
+        val playingLabel = playingSource?.label
+
+        val selected = when (mode) {
+            PlayerMode.YANDEX -> candidateList.firstOrNull { isYandex(it) }
+            PlayerMode.UNIVERSAL -> selectUniversal(candidateList, selectedSource)
+        }
+        selectedSource = selected
+
+        val newState = try {
+            buildState(selected, playingLabel)
+        } catch (_: Exception) {
+            null
+        } ?: return
+        if (optimisticTrackKey != null && optimisticTrackKey != newState.trackKey) {
+            optimisticLike = null
+            optimisticTrackKey = null
+        }
+        if (_state.value != newState) {
+            _state.value = newState
+        }
+        updateTicker(newState)
+    }
+
+    private fun selectUniversal(candidates: List<Source>, previous: Source?): Source? {
+        val previousMatch = previous?.let { old ->
+            candidates.firstOrNull { it.packageName == old.packageName }
+        }
+        if (previousMatch != null && isPlaying(previousMatch)) {
+            return previousMatch
+        }
+        val playing = candidates.filter { isPlaying(it) }
+        if (playing.isNotEmpty()) {
+            return playing.maxByOrNull { source ->
+                source.playbackState?.lastPositionUpdateTime
+                    ?: source.notification?.postTime
+                    ?: 0L
+            } ?: playing.first()
+        }
+        if (previousMatch != null) return previousMatch
+        return candidates.firstOrNull { it.metadata != null || it.notification?.title != null }
+            ?: candidates.firstOrNull()
+    }
+
+    private fun buildState(selected: Source?, playingLabel: String?): PlayerUiState {
+        val yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE)
+        if (selected == null) {
+            val emptyTitle: String
+            val emptySubtitle: String
+            when (mode) {
+                PlayerMode.YANDEX -> {
+                    if (yandexInstalled) {
+                        emptyTitle = appContext.getString(R.string.empty_yandex_title)
+                        emptySubtitle = appContext.getString(R.string.empty_yandex_subtitle)
+                    } else {
+                        emptyTitle = appContext.getString(R.string.empty_yandex_missing_title)
+                        emptySubtitle = appContext.getString(R.string.empty_yandex_missing_subtitle)
+                    }
+                }
+                PlayerMode.UNIVERSAL -> {
+                    emptyTitle = appContext.getString(R.string.empty_no_player_title)
+                    emptySubtitle = appContext.getString(R.string.empty_no_player_subtitle)
+                }
+            }
+            val headerTitle = if (mode == PlayerMode.YANDEX) {
+                if (yandexInstalled) {
+                    appInfo.label(YANDEX_PACKAGE)
+                } else {
+                    appContext.getString(R.string.player_yandex)
+                }
+            } else {
+                appContext.getString(R.string.player_universal)
+            }
+            val headerIcon = if (mode == PlayerMode.YANDEX) {
+                appInfo.icon(YANDEX_PACKAGE) ?: musicIcon()
+            } else {
+                genericIcon()
+            }
+            return PlayerUiState(
+                hasNotificationAccess = true,
+                mode = mode,
+                sourcePackage = null,
+                headerTitle = headerTitle,
+                headerIcon = headerIcon,
+                title = "",
+                artist = "",
+                artwork = null,
+                trackKey = "empty|${mode.prefValue}",
+                durationMs = 0L,
+                positionMs = 0L,
+                isPlaying = false,
+                canPlayPause = false,
+                canSkipNext = false,
+                canSkipPrevious = false,
+                likeState = LikeState.UNSUPPORTED,
+                hasSession = false,
+                emptyTitle = emptyTitle,
+                emptySubtitle = emptySubtitle,
+                yandexInstalled = yandexInstalled,
+                playingSourceLabel = playingLabel
+            )
+        }
+
+        val metadata = selected.metadata
+        val playback = selected.playbackState
+        val snapshot = selected.notification ?: notificationSnapshots[selected.packageName]
+
+        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: metadata?.description?.title?.toString()
+            ?: snapshot?.title
+            ?: selected.label
+        val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: metadata?.description?.subtitle?.toString()
+            ?: snapshot?.text
+            ?: ""
+        val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
+        val notificationDuration = snapshot?.progressMax?.toLong()
+            ?.takeIf { it > NOTIFICATION_DURATION_MIN_MS }
+        val duration = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)
+            ?.takeIf { it > 0L }
+            ?: notificationDuration
+            ?: 0L
+        val position = when {
+            playback != null -> currentPosition(playback, duration)
+            snapshot?.progress != null -> snapshot.progress.toLong()
+            else -> 0L
+        }
+        val isPlaying = when {
+            playback != null -> playback.state == PlaybackState.STATE_PLAYING ||
+                playback.state == PlaybackState.STATE_BUFFERING
+            else -> snapshot?.isPlayingGuess == true
+        }
+        val artwork = resolveArtwork(metadata, snapshot)
+        val artUri = metadataArtUri(metadata)
+        val trackKey = buildString {
+            append(selected.packageName)
+            append('|')
+            append(title)
+            append('|')
+            append(artist)
+            append('|')
+            append(album)
+            append('|')
+            append(duration)
+            append('|')
+            append(artUri.orEmpty())
+        }
+
+        val canPlayPause = if (playback != null) {
+            supportsAction(playback, PlaybackState.ACTION_PLAY_PAUSE) ||
+                supportsAction(playback, PlaybackState.ACTION_PLAY) ||
+                supportsAction(playback, PlaybackState.ACTION_PAUSE)
+        } else {
+            snapshot?.actions?.any { ActionMatcher.isPlayPause(it) } == true
+        }
+        val canSkipNext = if (playback != null) {
+            supportsAction(playback, PlaybackState.ACTION_SKIP_TO_NEXT)
+        } else {
+            snapshot?.actions?.any { ActionMatcher.isNext(it.title) } == true
+        }
+        val canSkipPrevious = if (playback != null) {
+            supportsAction(playback, PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+        } else {
+            snapshot?.actions?.any { ActionMatcher.isPrevious(it.title) } == true
+        }
+
+        val likeState = resolveLikeState(metadata, playback, snapshot, trackKey)
+        val headerTitle = if (mode == PlayerMode.YANDEX) {
+            if (yandexInstalled) {
+                appInfo.label(YANDEX_PACKAGE)
+            } else {
+                appContext.getString(R.string.player_yandex)
+            }
+        } else {
+            selected.label
+        }
+        val headerIcon = if (mode == PlayerMode.YANDEX) {
+            appInfo.icon(YANDEX_PACKAGE) ?: musicIcon()
+        } else {
+            selected.icon ?: genericIcon()
+        }
+
+        return PlayerUiState(
+            hasNotificationAccess = true,
+            mode = mode,
+            sourcePackage = selected.packageName,
+            headerTitle = headerTitle,
+            headerIcon = headerIcon,
+            title = title,
+            artist = artist,
+            artwork = artwork,
+            trackKey = trackKey,
+            durationMs = duration,
+            positionMs = position,
+            isPlaying = isPlaying,
+            canPlayPause = canPlayPause,
+            canSkipNext = canSkipNext,
+            canSkipPrevious = canSkipPrevious,
+            likeState = likeState,
+            hasSession = true,
+            emptyTitle = "",
+            emptySubtitle = "",
+            yandexInstalled = yandexInstalled,
+            playingSourceLabel = playingLabel
+        )
+    }
+
+    private fun resolveLikeState(
+        metadata: MediaMetadata?,
+        playback: PlaybackState?,
+        snapshot: NotificationSnapshot?,
+        trackKey: String
+    ): LikeState {
+        val rating = metadata?.getRating(MediaMetadata.METADATA_KEY_USER_RATING)
+            ?: metadata?.getRating(MediaMetadata.METADATA_KEY_RATING)
+        val ratingLiked: Boolean? = if (rating != null && rating.isRated) {
+            when (rating.ratingStyle) {
+                Rating.RATING_HEART -> rating.hasHeart()
+                Rating.RATING_THUMB_UP_DOWN -> rating.isThumbUp()
+                else -> null
+            }
+        } else {
+            null
+        }
+        val customAction = playback?.customActions?.firstOrNull {
+            ActionMatcher.isLike(it.name) || ActionMatcher.isLike(it.action)
+        }
+        val notificationAction = snapshot?.actions?.firstOrNull { ActionMatcher.isLike(it) }
+        val hasLikeAction = customAction != null || notificationAction != null
+        if (!hasLikeAction) return LikeState.UNSUPPORTED
+        if (ratingLiked != null) {
+            return if (ratingLiked) LikeState.LIKED else LikeState.NOT_LIKED
+        }
+        if (optimisticTrackKey == trackKey) {
+            optimisticLike?.let { return if (it) LikeState.LIKED else LikeState.NOT_LIKED }
+        }
+        if (notificationAction != null && ActionMatcher.impliesLiked(notificationAction)) {
+            return LikeState.LIKED
+        }
+        return LikeState.NOT_LIKED
+    }
+
+    private fun supportsAction(playback: PlaybackState, action: Long): Boolean {
+        val actions = playback.actions
+        if (actions == 0L) return true
+        return (actions and action) != 0L
+    }
+
+    private fun resolveArtwork(
+        metadata: MediaMetadata?,
+        snapshot: NotificationSnapshot?
+    ): Bitmap? {
+        val direct = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        if (direct != null) return direct
+
+        val uri = metadataArtUri(metadata)
+        if (!uri.isNullOrBlank()) {
+            val cached = artUriCache.get(uri)
+            if (cached != null) return cached
+            if (!failedArtUris.contains(uri)) {
+                loadArtworkUri(uri)
+            }
+        }
+        return snapshot?.largeIcon
+    }
+
+    private fun metadataArtUri(metadata: MediaMetadata?): String? {
+        return metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ART_URI)
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+    }
+
+    private fun loadArtworkUri(uri: String) {
+        if (loadingArtUri == uri) return
+        loadingArtUri = uri
+        artLoadJob?.cancel()
+        artLoadJob = scope.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                try {
+                    appContext.contentResolver.openInputStream(Uri.parse(uri))?.use { stream ->
+                        BitmapFactory.decodeStream(stream)
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (bitmap != null) {
+                val scaled = BitmapUtils.scaleDown(bitmap, 1024)
+                artUriCache.put(uri, scaled)
+                if (scaled !== bitmap) bitmap.recycle()
+                failedArtUris.remove(uri)
+            } else {
+                failedArtUris.add(uri)
+            }
+            if (loadingArtUri == uri) loadingArtUri = null
+            if (started) refresh()
+        }
+    }
+
+    private fun currentPosition(playback: PlaybackState, duration: Long): Long {
+        val base = playback.position.coerceAtLeast(0L)
+        val elapsed = if (playback.state == PlaybackState.STATE_PLAYING &&
+            playback.lastPositionUpdateTime > 0L
+        ) {
+            (SystemClock.elapsedRealtime() - playback.lastPositionUpdateTime).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        val speed = playback.playbackSpeed.takeIf { it > 0f } ?: 1f
+        val position = base + (elapsed * speed).toLong()
+        return if (duration > 0L) {
+            position.coerceIn(0L, duration)
+        } else {
+            position.coerceAtLeast(0L)
+        }
+    }
+
+    private fun snapshotFor(source: Source): NotificationSnapshot? {
+        return source.notification ?: notificationSnapshots[source.packageName]
+    }
+
+    private fun send(action: NotificationActionInfo?): Boolean {
+        val pendingIntent = action?.pendingIntent ?: return false
+        return try {
+            pendingIntent.send()
+            true
+        } catch (_: PendingIntent.CanceledException) {
+            false
+        }
+    }
+
+    private fun isPlaying(source: Source): Boolean {
+        val playback = source.playbackState
+        if (playback != null) {
+            return playback.state == PlaybackState.STATE_PLAYING ||
+                playback.state == PlaybackState.STATE_BUFFERING
+        }
+        return source.notification?.isPlayingGuess == true
+    }
+
+    private fun isYandex(source: Source): Boolean {
+        if (source.packageName == YANDEX_PACKAGE) return true
+        val label = source.label.lowercase(Locale.ROOT)
+        return label.contains("яндекс музыка") || label.contains("yandex music")
+    }
+
+    private fun updateTicker(state: PlayerUiState) {
+        val shouldTick = started &&
+            state.hasSession &&
+            state.isPlaying &&
+            state.durationMs > 0L &&
+            selectedSource?.controller != null
+        if (shouldTick) {
+            startTicker()
+        } else {
+            cancelTicker()
+        }
+    }
+
+    private fun startTicker() {
+        if (tickerJob?.isActive == true) return
+        tickerJob = scope.launch {
+            while (isActive) {
+                delay(500L)
+                updatePositionTick()
+            }
+        }
+    }
+
+    private fun updatePositionTick() {
+        if (!started) return
+        val playback = selectedSource?.controller?.playbackState ?: return
+        if (playback.state != PlaybackState.STATE_PLAYING) return
+        val state = _state.value
+        if (!state.hasSession || state.durationMs <= 0L) return
+        val position = currentPosition(playback, state.durationMs)
+        if (abs(position - state.positionMs) >= 200L) {
+            _state.value = state.copy(positionMs = position)
+        }
+    }
+
+    private fun cancelTicker() {
+        tickerJob?.cancel()
+        tickerJob = null
+    }
+
+    private fun noAccessState(): PlayerUiState {
+        return PlayerUiState(
+            hasNotificationAccess = false,
+            mode = mode,
+            yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE)
+        )
+    }
+
+    private fun genericIcon(): Drawable? =
+        ContextCompat.getDrawable(appContext, R.drawable.ic_universal)
+
+    private fun musicIcon(): Drawable? =
+        ContextCompat.getDrawable(appContext, R.drawable.ic_music_note)
+
+    private fun describeSource(sb: StringBuilder, source: Source) {
+        val playback = source.playbackState
+        val metadata = source.metadata
+        val snapshot = source.notification ?: notificationSnapshots[source.packageName]
+        sb.appendLine("• ${source.packageName} (${source.label})")
+        sb.appendLine("  active=${source.fromActiveSession} controller=${source.controller != null}")
+        sb.appendLine("  state=${playbackStateName(playback?.state)}")
+        sb.appendLine("  actions=${playback?.actions?.let { "0x" + it.toString(16) } ?: "-"}")
+        sb.appendLine("  title=${metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)}")
+        sb.appendLine("  artist=${metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)}")
+        sb.appendLine("  duration=${metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)}")
+        sb.appendLine("  rating=${ratingText(metadata)}")
+        sb.appendLine(
+            "  custom=${playback?.customActions?.joinToString { "${it.name}|${it.action}" }.orEmpty()}"
+        )
+        sb.appendLine(
+            "  notifActions=${snapshot?.actions?.joinToString { "${it.title}[${it.semanticAction}]" }.orEmpty()}"
+        )
+    }
+
+    private fun playbackStateName(state: Int?): String {
+        return when (state) {
+            PlaybackState.STATE_NONE -> "NONE"
+            PlaybackState.STATE_STOPPED -> "STOPPED"
+            PlaybackState.STATE_PAUSED -> "PAUSED"
+            PlaybackState.STATE_PLAYING -> "PLAYING"
+            PlaybackState.STATE_FAST_FORWARDING -> "FAST_FORWARDING"
+            PlaybackState.STATE_REWINDING -> "REWINDING"
+            PlaybackState.STATE_BUFFERING -> "BUFFERING"
+            PlaybackState.STATE_ERROR -> "ERROR"
+            PlaybackState.STATE_CONNECTING -> "CONNECTING"
+            PlaybackState.STATE_SKIPPING_TO_PREVIOUS -> "SKIPPING_PREVIOUS"
+            PlaybackState.STATE_SKIPPING_TO_NEXT -> "SKIPPING_NEXT"
+            PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> "SKIPPING_QUEUE"
+            else -> "-"
+        }
+    }
+
+    private fun ratingText(metadata: MediaMetadata?): String {
+        val rating = metadata?.getRating(MediaMetadata.METADATA_KEY_USER_RATING)
+            ?: metadata?.getRating(MediaMetadata.METADATA_KEY_RATING)
+            ?: return "-"
+        val value = when (rating.ratingStyle) {
+            Rating.RATING_HEART -> "heart=${rating.hasHeart()}"
+            Rating.RATING_THUMB_UP_DOWN -> "thumb=${rating.isThumbUp()}"
+            else -> "style=${rating.ratingStyle}"
+        }
+        return "rated=${rating.isRated} $value"
+    }
+}

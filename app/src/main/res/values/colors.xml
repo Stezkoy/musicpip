@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white">#FFFFFFFF</color>
+    <color name="text_secondary">#CCFFFFFF</color>
+    <color name="text_tertiary">#99FFFFFF</color>
+    <color name="heart_liked">#FFFF6B8A</color>
+    <color name="on_light">#FF15151C</color>
+    <color name="background_dark">#FF0B0B10</color>
+    <color name="popup_background">#FF1C1C24</color>
+    <color name="permission_overlay">#E60D0D12</color>
+    <color name="slider_inactive">#FF3A3A44</color>
+    <color name="transparent">#00000000</color>
+    <color name="black">#FF000000</color>
+</resources>
