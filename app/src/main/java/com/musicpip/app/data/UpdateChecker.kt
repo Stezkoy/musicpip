@@ -1,5 +1,6 @@
 package com.musicpip.app.data
 
+import android.util.Log
 import com.musicpip.app.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,6 +72,7 @@ object UpdateChecker {
                 }
             }
         } catch (e: Exception) {
+            Log.w("UpdateChecker", "Update check failed", e)
             UpdateCheckResult.Failure(e.message ?: e.javaClass.simpleName)
         }
     }

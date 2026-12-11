@@ -208,7 +208,11 @@ class SettingsActivity : AppCompatActivity() {
                     ).show()
                 }
                 is UpdateCheckResult.Failure -> {
-                    binding.updateStatus.text = getString(R.string.update_status_failed)
+                    binding.updateStatus.text = if (BuildConfig.DEBUG) {
+                        "${getString(R.string.update_status_failed)}: ${result.message}"
+                    } else {
+                        getString(R.string.update_status_failed)
+                    }
                     Toast.makeText(
                         this@SettingsActivity,
                         R.string.update_check_failed,
