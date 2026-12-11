@@ -33,7 +33,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/white"
+            android:textColor="@color/screen_primary"
             android:textSize="15sp" />
 
         <TextView
@@ -54,7 +54,7 @@
         android:layout_marginStart="12dp"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_check"
-        app:tint="@color/white"
+        app:tint="@color/screen_primary"
         android:visibility="invisible" />
 
 </LinearLayout>

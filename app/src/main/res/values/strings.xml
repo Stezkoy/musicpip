@@ -44,6 +44,7 @@
     <string name="settings_hide_artwork">Hide artwork</string>
     <string name="settings_blur">Background blur strength</string>
     <string name="settings_dim">Background dim</string>
+    <string name="settings_lighten">Background lighten</string>
     <string name="settings_buttons">Button sizes</string>
     <string name="settings_play_size">Play / pause</string>
     <string name="settings_skip_size">Previous / next</string>
@@ -53,4 +54,21 @@
     <string name="settings_value_percent">%1$d%%</string>
     <string name="settings_value_dp">%1$d dp</string>
     <string name="settings_value_sp">%1$d sp</string>
+
+    <string name="settings_updates">Updates</string>
+    <string name="settings_auto_update">Check for updates every 24 hours</string>
+    <string name="settings_check_now">Check now</string>
+    <string name="settings_current_version">Current version: %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">You have the latest version.</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_message">Version %1$s is available. You have %2$s.</string>
+    <string name="update_download">Download APK</string>
+    <string name="update_open_github">GitHub</string>
+    <string name="update_later">Later</string>
+    <string name="update_check_failed">Could not check for updates.</string>
+    <string name="update_no_releases">No releases published yet.</string>
+    <string name="update_status_available">Update %1$s available</string>
+    <string name="update_status_failed">Check failed</string>
+    <string name="update_url_error">Could not open the link.</string>
 </resources>

@@ -44,6 +44,7 @@
     <string name="settings_hide_artwork">Скрывать обложку</string>
     <string name="settings_blur">Сила размытия фона</string>
     <string name="settings_dim">Затемнение фона</string>
+    <string name="settings_lighten">Осветление фона</string>
     <string name="settings_buttons">Размеры кнопок</string>
     <string name="settings_play_size">Воспроизведение / пауза</string>
     <string name="settings_skip_size">Переключение треков</string>
@@ -53,4 +54,21 @@
     <string name="settings_value_percent">%1$d%%</string>
     <string name="settings_value_dp">%1$d dp</string>
     <string name="settings_value_sp">%1$d sp</string>
+
+    <string name="settings_updates">Обновления</string>
+    <string name="settings_auto_update">Проверять обновления раз в 24 часа</string>
+    <string name="settings_check_now">Проверить сейчас</string>
+    <string name="settings_current_version">Текущая версия: %1$s</string>
+    <string name="update_checking">Проверка обновлений…</string>
+    <string name="update_up_to_date">У вас последняя версия.</string>
+    <string name="update_available_title">Доступно обновление</string>
+    <string name="update_available_message">Доступна версия %1$s. У вас %2$s.</string>
+    <string name="update_download">Скачать APK</string>
+    <string name="update_open_github">GitHub</string>
+    <string name="update_later">Позже</string>
+    <string name="update_check_failed">Не удалось проверить обновления.</string>
+    <string name="update_no_releases">Релизов пока нет.</string>
+    <string name="update_status_available">Доступно обновление %1$s</string>
+    <string name="update_status_failed">Ошибка проверки</string>
+    <string name="update_url_error">Не удалось открыть ссылку.</string>
 </resources>

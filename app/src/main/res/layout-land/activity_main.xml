@@ -65,7 +65,7 @@
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_music_note"
-                    app:tint="#66FFFFFF" />
+                    app:tint="@color/screen_icon_tertiary" />
 
                 <com.google.android.material.imageview.ShapeableImageView
                     android:id="@+id/artworkView"
@@ -116,7 +116,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:maxWidth="160dp"
-                        android:textColor="#E6FFFFFF"
+                        android:textColor="@color/text_primary"
                         android:textSize="14sp" />
                 </LinearLayout>
 
@@ -135,7 +135,7 @@
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_heart_outline"
                     android:visibility="gone"
-                    app:tint="@color/white" />
+                    app:tint="@color/screen_primary" />
             </LinearLayout>
 
             <androidx.appcompat.widget.AppCompatTextView
@@ -148,11 +148,11 @@
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:shadowColor="#80000000"
+                android:shadowColor="@color/screen_text_shadow"
                 android:shadowDx="0"
                 android:shadowDy="2"
                 android:shadowRadius="8"
-                android:textColor="@color/white"
+                android:textColor="@color/screen_primary"
                 android:textSize="24sp"
                 app:autoSizeMaxTextSize="26sp"
                 app:autoSizeMinTextSize="15sp"
@@ -168,7 +168,7 @@
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:shadowColor="#80000000"
+                android:shadowColor="@color/screen_text_shadow"
                 android:shadowDx="0"
                 android:shadowDy="1"
                 android:shadowRadius="6"
@@ -239,7 +239,7 @@
                     android:padding="12dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_skip_previous"
-                    app:tint="@color/white" />
+                    app:tint="@color/screen_primary" />
 
                 <FrameLayout
                     android:id="@+id/playPauseButton"
@@ -259,7 +259,7 @@
                         android:layout_gravity="center"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_play"
-                        app:tint="@color/white" />
+                        app:tint="@color/screen_primary" />
                 </FrameLayout>
 
                 <ImageButton
@@ -271,7 +271,7 @@
                     android:padding="12dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_skip_next"
-                    app:tint="@color/white" />
+                    app:tint="@color/screen_primary" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
@@ -298,7 +298,7 @@
                 android:importantForAccessibility="no"
                 android:padding="18dp"
                 android:src="@drawable/ic_notifications"
-                app:tint="@color/white" />
+                app:tint="@color/screen_primary" />
 
             <TextView
                 android:id="@+id/permissionTitle"
@@ -308,7 +308,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:text="@string/permission_title"
-                android:textColor="@color/white"
+                android:textColor="@color/screen_primary"
                 android:textSize="20sp" />
 
             <TextView
@@ -332,11 +332,11 @@
                 android:minWidth="200dp"
                 android:text="@string/permission_button"
                 android:textAllCaps="false"
-                android:textColor="@color/on_light"
+                android:textColor="@color/accent_on_primary"
                 android:textSize="15sp"
-                app:backgroundTint="@color/white"
+                app:backgroundTint="@color/accent_primary"
                 app:cornerRadius="26dp"
-                app:rippleColor="#33000000" />
+                app:rippleColor="@color/button_ripple" />
 
             <TextView
                 android:id="@+id/permissionHint"

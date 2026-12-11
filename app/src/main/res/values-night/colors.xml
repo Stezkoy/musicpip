@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="screen_primary">#FFFFFFFF</color>
+    <color name="screen_icon_tertiary">#66FFFFFF</color>
+    <color name="text_primary">#E6FFFFFF</color>
+    <color name="text_secondary">#CCFFFFFF</color>
+    <color name="text_tertiary">#99FFFFFF</color>
+    <color name="screen_text_shadow">#80000000</color>
+    <color name="surface_variant">#FF26262E</color>
+
+    <color name="app_background">#FF0B0B10</color>
+    <color name="background_start">#FF1B1B2A</color>
+    <color name="background_center">#FF111118</color>
+    <color name="background_end">#FF08080C</color>
+
+    <color name="scrim_start">#99000000</color>
+    <color name="scrim_center">#33000000</color>
+    <color name="scrim_end">#B3000000</color>
+
+    <color name="progress_track">#4DFFFFFF</color>
+    <color name="progress_color">#FFFFFFFF</color>
+
+    <color name="play_fill">#1FFFFFFF</color>
+    <color name="play_stroke">#CCFFFFFF</color>
+    <color name="play_ripple">#33FFFFFF</color>
+
+    <color name="popup_background">#FF1C1C24</color>
+    <color name="popup_stroke">#1FFFFFFF</color>
+    <color name="permission_overlay">#E60D0D12</color>
+    <color name="permission_circle_bg">#1FFFFFFF</color>
+    <color name="permission_circle_stroke">#33FFFFFF</color>
+
+    <color name="art_placeholder_start">#FF3B2E5A</color>
+    <color name="art_placeholder_center">#FF1D1B2E</color>
+    <color name="art_placeholder_end">#FF12111A</color>
+
+    <color name="slider_inactive">#FF3A3A44</color>
+    <color name="slider_active">#FFFFFFFF</color>
+    <color name="slider_thumb">#FFFFFFFF</color>
+    <color name="slider_halo">#33FFFFFF</color>
+
+    <color name="capsule_background">#1FFFFFFF</color>
+    <color name="capsule_ripple">#33FFFFFF</color>
+    <color name="button_ripple">#33000000</color>
+
+    <color name="accent_primary">#FFFFFFFF</color>
+    <color name="accent_on_primary">#FF15151C</color>
+</resources>

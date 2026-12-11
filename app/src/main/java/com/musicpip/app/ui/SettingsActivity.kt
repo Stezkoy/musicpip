@@ -1,39 +1,39 @@
 package com.musicpip.app.ui
 
-import android.graphics.Color
+import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.musicpip.app.BuildConfig
 import com.musicpip.app.R
 import com.musicpip.app.data.AppSettings
 import com.musicpip.app.data.SettingsStore
+import com.musicpip.app.data.UpdateCheckResult
+import com.musicpip.app.data.UpdateChecker
 import com.musicpip.app.databinding.ActivitySettingsBinding
-import android.content.Intent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private var bindingValues = false
+    private var updateCheckRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
+        setupSystemBars()
 
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applyInsets()
+        applyThemeSections()
         setupSliders()
 
         binding.backButton.setOnClickListener {
@@ -63,6 +63,12 @@ class SettingsActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(binding.settingsRoot)
     }
 
+    private fun applyThemeSections() {
+        val night = isNightTheme()
+        binding.dimGroup.isVisible = night
+        binding.lightenGroup.isVisible = !night
+    }
+
     private fun setupSliders() {
         binding.blurSlider.apply {
             valueFrom = AppSettings.BLUR_MIN.toFloat()
@@ -72,6 +78,11 @@ class SettingsActivity : AppCompatActivity() {
         binding.dimSlider.apply {
             valueFrom = AppSettings.DIM_MIN.toFloat()
             valueTo = AppSettings.DIM_MAX.toFloat()
+            stepSize = 1f
+        }
+        binding.lightenSlider.apply {
+            valueFrom = AppSettings.LIGHTEN_MIN.toFloat()
+            valueTo = AppSettings.LIGHTEN_MAX.toFloat()
             stepSize = 1f
         }
         binding.playSizeSlider.apply {
@@ -103,11 +114,15 @@ class SettingsActivity : AppCompatActivity() {
         binding.hideArtworkSwitch.setOnCheckedChangeListener { _, _ -> save() }
         binding.blurSlider.addOnChangeListener { _, _, _ -> save() }
         binding.dimSlider.addOnChangeListener { _, _, _ -> save() }
+        binding.lightenSlider.addOnChangeListener { _, _, _ -> save() }
         binding.playSizeSlider.addOnChangeListener { _, _, _ -> save() }
         binding.skipSizeSlider.addOnChangeListener { _, _, _ -> save() }
         binding.likeSizeSlider.addOnChangeListener { _, _, _ -> save() }
         binding.titleSizeSlider.addOnChangeListener { _, _, _ -> save() }
         binding.artistSizeSlider.addOnChangeListener { _, _, _ -> save() }
+
+        binding.autoUpdateSwitch.setOnCheckedChangeListener { _, _ -> save() }
+        binding.checkUpdatesButton.setOnClickListener { checkForUpdates() }
     }
 
     private fun bind(settings: AppSettings) {
@@ -115,11 +130,17 @@ class SettingsActivity : AppCompatActivity() {
         binding.hideArtworkSwitch.isChecked = settings.hideArtwork
         binding.blurSlider.value = settings.blurStrength.toFloat()
         binding.dimSlider.value = settings.backgroundDim.toFloat()
+        binding.lightenSlider.value = settings.backgroundLighten.toFloat()
         binding.playSizeSlider.value = settings.playPauseSizeDp.toFloat()
         binding.skipSizeSlider.value = settings.skipSizeDp.toFloat()
         binding.likeSizeSlider.value = settings.likeSizeDp.toFloat()
         binding.titleSizeSlider.value = settings.titleTextSizeSp.toFloat()
         binding.artistSizeSlider.value = settings.artistTextSizeSp.toFloat()
+        binding.autoUpdateSwitch.isChecked = settings.autoCheckUpdates
+        binding.updateStatus.text = getString(
+            R.string.settings_current_version,
+            BuildConfig.VERSION_NAME
+        )
         updateLabels()
         bindingValues = false
     }
@@ -132,6 +153,8 @@ class SettingsActivity : AppCompatActivity() {
                 .coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX),
             backgroundDim = binding.dimSlider.value.roundToInt()
                 .coerceIn(AppSettings.DIM_MIN, AppSettings.DIM_MAX),
+            backgroundLighten = binding.lightenSlider.value.roundToInt()
+                .coerceIn(AppSettings.LIGHTEN_MIN, AppSettings.LIGHTEN_MAX),
             playPauseSizeDp = binding.playSizeSlider.value.roundToInt()
                 .coerceIn(AppSettings.PLAY_MIN, AppSettings.PLAY_MAX),
             skipSizeDp = binding.skipSizeSlider.value.roundToInt()
@@ -141,10 +164,59 @@ class SettingsActivity : AppCompatActivity() {
             titleTextSizeSp = binding.titleSizeSlider.value.roundToInt()
                 .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX),
             artistTextSizeSp = binding.artistSizeSlider.value.roundToInt()
-                .coerceIn(AppSettings.ARTIST_MIN, AppSettings.ARTIST_MAX)
+                .coerceIn(AppSettings.ARTIST_MIN, AppSettings.ARTIST_MAX),
+            autoCheckUpdates = binding.autoUpdateSwitch.isChecked
         )
         SettingsStore.write(this, settings)
         updateLabels()
+    }
+
+    private fun checkForUpdates() {
+        if (updateCheckRunning) return
+        updateCheckRunning = true
+        binding.checkUpdatesButton.isEnabled = false
+        binding.updateStatus.text = getString(R.string.update_checking)
+        SettingsStore.markUpdateChecked(this)
+
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { UpdateChecker.check() }
+            updateCheckRunning = false
+            if (isFinishing || isDestroyed) return@launch
+            binding.checkUpdatesButton.isEnabled = true
+            when (result) {
+                is UpdateCheckResult.Available -> {
+                    binding.updateStatus.text = getString(
+                        R.string.update_status_available,
+                        result.info.versionName
+                    )
+                    showUpdateDialog(result.info)
+                }
+                UpdateCheckResult.UpToDate -> {
+                    binding.updateStatus.text = getString(R.string.update_up_to_date)
+                    Toast.makeText(
+                        this@SettingsActivity,
+                        R.string.update_up_to_date,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                UpdateCheckResult.NoReleases -> {
+                    binding.updateStatus.text = getString(R.string.update_no_releases)
+                    Toast.makeText(
+                        this@SettingsActivity,
+                        R.string.update_no_releases,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                is UpdateCheckResult.Failure -> {
+                    binding.updateStatus.text = getString(R.string.update_status_failed)
+                    Toast.makeText(
+                        this@SettingsActivity,
+                        R.string.update_check_failed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun updateLabels() {
@@ -155,6 +227,10 @@ class SettingsActivity : AppCompatActivity() {
         binding.dimValue.text = getString(
             R.string.settings_value_percent,
             binding.dimSlider.value.roundToInt()
+        )
+        binding.lightenValue.text = getString(
+            R.string.settings_value_percent,
+            binding.lightenSlider.value.roundToInt()
         )
         binding.playSizeValue.text = getString(
             R.string.settings_value_dp,

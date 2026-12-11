@@ -15,6 +15,7 @@ data class PlayerUiState(
     val sourcePackage: String? = null,
     val headerTitle: String = "",
     val headerIcon: Drawable? = null,
+    val headerIconMonochrome: Boolean = false,
     val title: String = "",
     val artist: String = "",
     val artwork: Bitmap? = null,

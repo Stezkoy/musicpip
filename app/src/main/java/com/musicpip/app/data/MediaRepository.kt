@@ -256,12 +256,14 @@ class MediaRepository private constructor(private val appContext: Context) {
         } else {
             appContext.getString(R.string.player_yandex)
         }
+        val yandexIcon = if (yandexInstalled) appInfo.icon(YANDEX_PACKAGE) else null
         val options = mutableListOf(
             PlayerOptionData(
                 id = MODE_UNIVERSAL,
                 title = appContext.getString(R.string.player_universal),
                 subtitle = universalSubtitle,
                 icon = genericIcon(),
+                monochromeIcon = true,
                 selected = mode == PlayerMode.UNIVERSAL,
                 enabled = true
             ),
@@ -273,7 +275,8 @@ class MediaRepository private constructor(private val appContext: Context) {
                 } else {
                     appContext.getString(R.string.player_not_installed)
                 },
-                icon = if (yandexInstalled) appInfo.icon(YANDEX_PACKAGE) else musicIcon(),
+                icon = yandexIcon ?: musicIcon(),
+                monochromeIcon = yandexIcon == null,
                 selected = mode == PlayerMode.YANDEX,
                 enabled = yandexInstalled
             )
@@ -283,6 +286,7 @@ class MediaRepository private constructor(private val appContext: Context) {
             title = appContext.getString(R.string.settings_title),
             subtitle = null,
             icon = ContextCompat.getDrawable(appContext, R.drawable.ic_settings),
+            monochromeIcon = true,
             selected = false,
             enabled = true
         )
@@ -639,10 +643,20 @@ class MediaRepository private constructor(private val appContext: Context) {
             } else {
                 appContext.getString(R.string.player_universal)
             }
+            val yandexIcon = if (mode == PlayerMode.YANDEX) {
+                appInfo.icon(YANDEX_PACKAGE)
+            } else {
+                null
+            }
             val headerIcon = if (mode == PlayerMode.YANDEX) {
-                appInfo.icon(YANDEX_PACKAGE) ?: musicIcon()
+                yandexIcon ?: musicIcon()
             } else {
                 genericIcon()
+            }
+            val headerIconMonochrome = if (mode == PlayerMode.YANDEX) {
+                yandexIcon == null
+            } else {
+                true
             }
             return PlayerUiState(
                 hasNotificationAccess = true,
@@ -650,6 +664,7 @@ class MediaRepository private constructor(private val appContext: Context) {
                 sourcePackage = null,
                 headerTitle = headerTitle,
                 headerIcon = headerIcon,
+                headerIconMonochrome = headerIconMonochrome,
                 title = "",
                 artist = "",
                 artwork = null,
@@ -738,10 +753,20 @@ class MediaRepository private constructor(private val appContext: Context) {
         } else {
             selected.label
         }
+        val yandexIcon = if (mode == PlayerMode.YANDEX) {
+            appInfo.icon(YANDEX_PACKAGE)
+        } else {
+            null
+        }
         val headerIcon = if (mode == PlayerMode.YANDEX) {
-            appInfo.icon(YANDEX_PACKAGE) ?: musicIcon()
+            yandexIcon ?: musicIcon()
         } else {
             selected.icon ?: genericIcon()
+        }
+        val headerIconMonochrome = if (mode == PlayerMode.YANDEX) {
+            yandexIcon == null
+        } else {
+            selected.icon == null
         }
 
         return PlayerUiState(
@@ -750,6 +775,7 @@ class MediaRepository private constructor(private val appContext: Context) {
             sourcePackage = selected.packageName,
             headerTitle = headerTitle,
             headerIcon = headerIcon,
+            headerIconMonochrome = headerIconMonochrome,
             title = title,
             artist = artist,
             artwork = artwork,

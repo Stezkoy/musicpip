@@ -7,6 +7,7 @@ data class PlayerOptionData(
     val title: String,
     val subtitle: String?,
     val icon: Drawable?,
+    val monochromeIcon: Boolean,
     val selected: Boolean,
     val enabled: Boolean
 )

@@ -1,6 +1,8 @@
 .gradle/
 .kotlin/
 .idea/
+.vscode/
+.vs/
 *.iml
 local.properties
 keystore.properties
@@ -13,5 +15,8 @@ captures/
 .DS_Store
 *.apk
 *.aab
+*.hprof
+*.log
 AGENTS.md
 img/
+apk/

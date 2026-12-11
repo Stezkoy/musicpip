@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
@@ -19,9 +18,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.ListPopupWindow
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.widget.TextViewCompat
@@ -34,6 +31,9 @@ import com.musicpip.app.data.LikeState
 import com.musicpip.app.data.NotificationAccess
 import com.musicpip.app.data.PlayerUiState
 import com.musicpip.app.data.SettingsStore
+import com.musicpip.app.data.UpdateCheckResult
+import com.musicpip.app.data.UpdateChecker
+import com.musicpip.app.data.UpdateInfo
 import com.musicpip.app.databinding.ActivityMainBinding
 import com.musicpip.app.util.BitmapUtils
 import com.musicpip.app.util.TimeUtils
@@ -60,19 +60,14 @@ class MainActivity : AppCompatActivity() {
     private var lastControlsSignature = ""
     private var settings = AppSettings()
     private var lastState: PlayerUiState? = null
+    private var pendingUpdateInfo: UpdateInfo? = null
     private var swipeStartX = 0f
     private var swipeStartY = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = SettingsStore.read(this)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
+        setupSystemBars()
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -108,11 +103,37 @@ class MainActivity : AppCompatActivity() {
             }
         }
         viewModel.refreshAccess()
+        showPendingUpdateIfResumed()
+        maybeAutoCheckUpdates()
     }
 
     override fun onStop() {
         viewModel.stop()
         super.onStop()
+    }
+
+    private fun maybeAutoCheckUpdates() {
+        if (!settings.autoCheckUpdates) return
+        val now = System.currentTimeMillis()
+        if (now - SettingsStore.lastUpdateCheck(this) < AppSettings.UPDATE_CHECK_INTERVAL_MS) {
+            return
+        }
+        SettingsStore.markUpdateChecked(this, now)
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { UpdateChecker.check() }
+            if (result is UpdateCheckResult.Available) {
+                pendingUpdateInfo = result.info
+                showPendingUpdateIfResumed()
+            }
+        }
+    }
+
+    private fun showPendingUpdateIfResumed() {
+        val info = pendingUpdateInfo ?: return
+        if (isFinishing || isDestroyed) return
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        pendingUpdateInfo = null
+        showUpdateDialog(info)
     }
 
     private fun setupClickListeners() {
@@ -151,7 +172,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applySettingsToUi() {
-        binding.scrim.alpha = settings.backgroundDim / 100f
+        val backgroundAdjust = if (isNightTheme()) {
+            settings.backgroundDim
+        } else {
+            settings.backgroundLighten
+        }
+        binding.scrim.alpha = backgroundAdjust / 100f
         binding.squareArt.isVisible = !settings.hideArtwork
 
         val likeSize = dp(settings.likeSizeDp)
@@ -257,14 +283,26 @@ class MainActivity : AppCompatActivity() {
             append(state.mode.prefValue).append('|')
             append(state.sourcePackage).append('|')
             append(state.headerTitle).append('|')
-            append(state.yandexInstalled)
+            append(state.yandexInstalled).append('|')
+            append(state.headerIconMonochrome)
         }
         if (key == lastHeaderKey) return
         lastHeaderKey = key
         binding.playerName.text = state.headerTitle
-        binding.playerIcon.setImageDrawable(
-            state.headerIcon ?: ContextCompat.getDrawable(this, R.drawable.ic_universal)
-        )
+        val icon = state.headerIcon
+        if (icon == null) {
+            binding.playerIcon.setImageResource(R.drawable.ic_universal)
+            binding.playerIcon.imageTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.screen_primary)
+            )
+        } else {
+            binding.playerIcon.setImageDrawable(icon)
+            binding.playerIcon.imageTintList = if (state.headerIconMonochrome) {
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.screen_primary))
+            } else {
+                null
+            }
+        }
     }
 
     private fun updateLike(state: PlayerUiState) {
@@ -277,7 +315,7 @@ class MainActivity : AppCompatActivity() {
         )
         val tint = ContextCompat.getColor(
             this,
-            if (liked) R.color.heart_liked else R.color.white
+            if (liked) R.color.heart_liked else R.color.screen_primary
         )
         binding.likeButton.imageTintList = ColorStateList.valueOf(tint)
         binding.likeButton.contentDescription =

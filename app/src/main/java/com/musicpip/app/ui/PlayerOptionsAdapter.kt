@@ -1,6 +1,7 @@
 package com.musicpip.app.ui
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -41,6 +42,13 @@ class PlayerOptionsAdapter(
         binding.optionIcon.setImageDrawable(
             item.icon ?: ContextCompat.getDrawable(context, R.drawable.ic_universal)
         )
+        binding.optionIcon.imageTintList = if (item.monochromeIcon) {
+            ColorStateList.valueOf(
+                ContextCompat.getColor(context, R.color.screen_primary)
+            )
+        } else {
+            null
+        }
         binding.optionTitle.text = item.title
         if (item.subtitle.isNullOrBlank()) {
             binding.optionSubtitle.isVisible = false

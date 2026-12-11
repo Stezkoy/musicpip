@@ -29,7 +29,7 @@
                 android:padding="12dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_arrow_back"
-                app:tint="@color/white" />
+                app:tint="@color/screen_primary" />
 
             <TextView
                 android:layout_width="0dp"
@@ -38,7 +38,7 @@
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/diagnostics"
-                android:textColor="@color/white"
+                android:textColor="@color/screen_primary"
                 android:textSize="20sp" />
         </LinearLayout>
 
@@ -54,7 +54,7 @@
                 android:layout_height="wrap_content"
                 android:padding="16dp"
                 android:fontFamily="monospace"
-                android:textColor="@color/white"
+                android:textColor="@color/screen_primary"
                 android:textSize="11sp"
                 android:textIsSelectable="true" />
         </ScrollView>
@@ -77,11 +77,11 @@
                 android:insetBottom="0dp"
                 android:text="@string/diagnostics_refresh"
                 android:textAllCaps="false"
-                android:textColor="@color/white"
+                android:textColor="@color/screen_primary"
                 android:textSize="13sp"
-                app:backgroundTint="#1FFFFFFF"
+                app:backgroundTint="@color/capsule_background"
                 app:cornerRadius="22dp"
-                app:rippleColor="#33FFFFFF" />
+                app:rippleColor="@color/capsule_ripple" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/copyButton"
@@ -92,11 +92,11 @@
                 android:insetBottom="0dp"
                 android:text="@string/diagnostics_copy"
                 android:textAllCaps="false"
-                android:textColor="@color/white"
+                android:textColor="@color/screen_primary"
                 android:textSize="13sp"
-                app:backgroundTint="#1FFFFFFF"
+                app:backgroundTint="@color/capsule_background"
                 app:cornerRadius="22dp"
-                app:rippleColor="#33FFFFFF" />
+                app:rippleColor="@color/capsule_ripple" />
         </LinearLayout>
     </LinearLayout>
 
