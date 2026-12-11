@@ -915,7 +915,6 @@ class MediaRepository private constructor(private val appContext: Context) {
     ): Bitmap? {
         val direct = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         if (direct != null) return direct
 
         val uri = metadataArtUri(metadata)
@@ -925,6 +924,9 @@ class MediaRepository private constructor(private val appContext: Context) {
             if (shouldRetryUri(uri)) {
                 loadArtworkUri(uri)
             }
+            // Пока настоящая обложка грузится/не загрузилась, не показываем
+            // иконку приложения из large icon. Пусть будет наш placeholder.
+            return null
         }
         return snapshot?.largeIcon
     }
@@ -936,7 +938,6 @@ class MediaRepository private constructor(private val appContext: Context) {
     ): String {
         val direct = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         if (direct != null) return "$trackKey|direct"
 
         val snapshotKey = snapshot?.let { "${it.id}:${it.postTime}" } ?: "none"
@@ -962,7 +963,6 @@ class MediaRepository private constructor(private val appContext: Context) {
     private fun metadataArtUri(metadata: MediaMetadata?): String? {
         return metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_ART_URI)
-            ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
     }
 
     private fun loadArtworkUri(uri: String) {
