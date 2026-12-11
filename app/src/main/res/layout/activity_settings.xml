@@ -302,6 +302,7 @@
                         android:layout_height="wrap_content"
                         android:checkable="true"
                         android:clickable="true"
+                        app:checkedIconVisible="false"
                         android:text="@string/control_style_solid" />
 
                     <com.google.android.material.chip.Chip
@@ -311,6 +312,7 @@
                         android:layout_height="wrap_content"
                         android:checkable="true"
                         android:clickable="true"
+                        app:checkedIconVisible="false"
                         android:text="@string/control_style_tonal" />
 
                     <com.google.android.material.chip.Chip
@@ -320,6 +322,7 @@
                         android:layout_height="wrap_content"
                         android:checkable="true"
                         android:clickable="true"
+                        app:checkedIconVisible="false"
                         android:text="@string/control_style_pill" />
 
                     <com.google.android.material.chip.Chip
@@ -329,6 +332,7 @@
                         android:layout_height="wrap_content"
                         android:checkable="true"
                         android:clickable="true"
+                        app:checkedIconVisible="false"
                         android:text="@string/control_style_flat" />
 
                     <com.google.android.material.chip.Chip
@@ -338,6 +342,7 @@
                         android:layout_height="wrap_content"
                         android:checkable="true"
                         android:clickable="true"
+                        app:checkedIconVisible="false"
                         android:text="@string/control_style_squircle" />
                 </com.google.android.material.chip.ChipGroup>
 
