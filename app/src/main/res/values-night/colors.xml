@@ -20,8 +20,6 @@
     <color name="progress_track">#4DFFFFFF</color>
     <color name="progress_color">#FFFFFFFF</color>
 
-    <color name="play_fill">#1FFFFFFF</color>
-    <color name="play_stroke">#CCFFFFFF</color>
     <color name="play_ripple">#33FFFFFF</color>
 
     <color name="popup_background">#FF1C1C24</color>

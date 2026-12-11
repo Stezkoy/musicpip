@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
@@ -197,10 +198,28 @@ class MainActivity : AppCompatActivity() {
         val likePadding = ((likeSize - likeIcon) / 2).coerceAtLeast(0)
         binding.likeButton.setPadding(likePadding, likePadding, likePadding, likePadding)
 
-        val playSize = dp(settings.playPauseSizeDp)
-        binding.playPauseButton.updateLayoutParams {
+        val pillSize = dp(settings.pillSizeDp)
+        val pillWidth = (pillSize * 3.4f).roundToInt()
+        binding.controlsRow.updateLayoutParams {
+            height = pillSize + dp(8)
+        }
+        binding.controlsPill.updateLayoutParams {
+            width = pillWidth
+            height = pillSize
+        }
+        binding.controlsPill.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = pillSize / 2f
+            setColor(ContextCompat.getColor(this@MainActivity, R.color.capsule_background))
+            setStroke(dp(1), ContextCompat.getColor(this@MainActivity, R.color.popup_stroke))
+        }
+
+        val playSize = (pillSize * 0.68f).roundToInt()
+        binding.playPauseButton.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             width = playSize
             height = playSize
+            marginStart = (pillSize * 0.08f).roundToInt()
+            marginEnd = (pillSize * 0.08f).roundToInt()
         }
         val playIcon = (playSize * 0.44f).roundToInt()
         binding.playPauseIcon.updateLayoutParams {
@@ -208,19 +227,15 @@ class MainActivity : AppCompatActivity() {
             height = playIcon
         }
 
-        val skipSize = dp(settings.skipSizeDp)
-        val skipIcon = (skipSize * 0.6f).roundToInt()
-        val skipPadding = ((skipSize - skipIcon) / 2).coerceAtLeast(0)
+        val skipZone = (pillSize * 0.9f).roundToInt()
+        val skipIcon = (pillSize * 0.28f).roundToInt()
+        val skipPadding = ((skipZone - skipIcon) / 2).coerceAtLeast(0)
         listOf(binding.previousButton, binding.nextButton).forEach { button ->
             button.updateLayoutParams {
-                width = skipSize
-                height = skipSize
+                width = skipZone
+                height = pillSize
             }
             button.setPadding(skipPadding, skipPadding, skipPadding, skipPadding)
-        }
-
-        binding.controlsRow.updateLayoutParams {
-            height = max(playSize, skipSize) + dp(8)
         }
 
         val titleSize = settings.titleTextSizeSp

@@ -58,9 +58,8 @@
     <string name="settings_blur">Сила размытия фона</string>
     <string name="settings_dim">Затемнение фона</string>
     <string name="settings_lighten">Осветление фона</string>
-    <string name="settings_buttons">Размеры кнопок</string>
-    <string name="settings_play_size">Воспроизведение / пауза</string>
-    <string name="settings_skip_size">Переключение треков</string>
+    <string name="settings_controls">Управление</string>
+    <string name="settings_pill_size">Панель управления</string>
     <string name="settings_like_size">Сердечко</string>
     <string name="settings_reset">Сбросить настройки</string>
     <string name="settings_hint">Изменения сохраняются сразу. Вернись назад, чтобы увидеть результат.</string>

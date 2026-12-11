@@ -58,9 +58,8 @@
     <string name="settings_blur">Background blur strength</string>
     <string name="settings_dim">Background dim</string>
     <string name="settings_lighten">Background lighten</string>
-    <string name="settings_buttons">Button sizes</string>
-    <string name="settings_play_size">Play / pause</string>
-    <string name="settings_skip_size">Previous / next</string>
+    <string name="settings_controls">Controls</string>
+    <string name="settings_pill_size">Control bar</string>
     <string name="settings_like_size">Heart</string>
     <string name="settings_reset">Reset settings</string>
     <string name="settings_hint">Changes are saved immediately. Go back to see the result.</string>

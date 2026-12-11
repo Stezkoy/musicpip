@@ -7,8 +7,7 @@ data class AppSettings(
     val blurStrength: Int = 50,
     val backgroundDim: Int = 100,
     val backgroundLighten: Int = 100,
-    val playPauseSizeDp: Int = 72,
-    val skipSizeDp: Int = 60,
+    val pillSizeDp: Int = 72,
     val likeSizeDp: Int = 48,
     val titleTextSizeSp: Int = 26,
     val artistTextSizeSp: Int = 16,
@@ -29,13 +28,9 @@ data class AppSettings(
 
         const val UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
-        const val PLAY_MIN = 48
-        const val PLAY_MAX = 112
-        const val PLAY_DEFAULT = 72
-
-        const val SKIP_MIN = 36
-        const val SKIP_MAX = 88
-        const val SKIP_DEFAULT = 60
+        const val PILL_MIN = 56
+        const val PILL_MAX = 104
+        const val PILL_DEFAULT = 72
 
         const val LIKE_MIN = 32
         const val LIKE_MAX = 72
@@ -58,8 +53,8 @@ object SettingsStore {
     private const val KEY_BLUR = "settings_blur"
     private const val KEY_DIM = "settings_dim"
     private const val KEY_LIGHTEN = "settings_lighten"
-    private const val KEY_PLAY_SIZE = "settings_play_size"
-    private const val KEY_SKIP_SIZE = "settings_skip_size"
+    private const val KEY_PILL_SIZE = "settings_pill_size"
+    private const val LEGACY_KEY_PLAY_SIZE = "settings_play_size"
     private const val KEY_LIKE_SIZE = "settings_like_size"
     private const val KEY_TITLE_SIZE = "settings_title_size"
     private const val KEY_ARTIST_SIZE = "settings_artist_size"
@@ -76,10 +71,10 @@ object SettingsStore {
                 .coerceIn(AppSettings.DIM_MIN, AppSettings.DIM_MAX),
             backgroundLighten = prefs.getInt(KEY_LIGHTEN, AppSettings.LIGHTEN_DEFAULT)
                 .coerceIn(AppSettings.LIGHTEN_MIN, AppSettings.LIGHTEN_MAX),
-            playPauseSizeDp = prefs.getInt(KEY_PLAY_SIZE, AppSettings.PLAY_DEFAULT)
-                .coerceIn(AppSettings.PLAY_MIN, AppSettings.PLAY_MAX),
-            skipSizeDp = prefs.getInt(KEY_SKIP_SIZE, AppSettings.SKIP_DEFAULT)
-                .coerceIn(AppSettings.SKIP_MIN, AppSettings.SKIP_MAX),
+            pillSizeDp = prefs.getInt(
+                KEY_PILL_SIZE,
+                prefs.getInt(LEGACY_KEY_PLAY_SIZE, AppSettings.PILL_DEFAULT)
+            ).coerceIn(AppSettings.PILL_MIN, AppSettings.PILL_MAX),
             likeSizeDp = prefs.getInt(KEY_LIKE_SIZE, AppSettings.LIKE_DEFAULT)
                 .coerceIn(AppSettings.LIKE_MIN, AppSettings.LIKE_MAX),
             titleTextSizeSp = prefs.getInt(KEY_TITLE_SIZE, AppSettings.TITLE_DEFAULT)
@@ -112,12 +107,8 @@ object SettingsStore {
                 settings.backgroundLighten.coerceIn(AppSettings.LIGHTEN_MIN, AppSettings.LIGHTEN_MAX)
             )
             .putInt(
-                KEY_PLAY_SIZE,
-                settings.playPauseSizeDp.coerceIn(AppSettings.PLAY_MIN, AppSettings.PLAY_MAX)
-            )
-            .putInt(
-                KEY_SKIP_SIZE,
-                settings.skipSizeDp.coerceIn(AppSettings.SKIP_MIN, AppSettings.SKIP_MAX)
+                KEY_PILL_SIZE,
+                settings.pillSizeDp.coerceIn(AppSettings.PILL_MIN, AppSettings.PILL_MAX)
             )
             .putInt(
                 KEY_LIKE_SIZE,

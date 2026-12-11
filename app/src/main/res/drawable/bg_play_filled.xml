@@ -3,10 +3,7 @@
     android:color="@color/play_ripple">
     <item>
         <shape android:shape="oval">
-            <solid android:color="@color/play_fill" />
-            <stroke
-                android:width="2dp"
-                android:color="@color/play_stroke" />
+            <solid android:color="@color/accent_primary" />
         </shape>
     </item>
 </ripple>

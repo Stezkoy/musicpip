@@ -85,14 +85,9 @@ class SettingsActivity : AppCompatActivity() {
             valueTo = AppSettings.LIGHTEN_MAX.toFloat()
             stepSize = 1f
         }
-        binding.playSizeSlider.apply {
-            valueFrom = AppSettings.PLAY_MIN.toFloat()
-            valueTo = AppSettings.PLAY_MAX.toFloat()
-            stepSize = 1f
-        }
-        binding.skipSizeSlider.apply {
-            valueFrom = AppSettings.SKIP_MIN.toFloat()
-            valueTo = AppSettings.SKIP_MAX.toFloat()
+        binding.pillSizeSlider.apply {
+            valueFrom = AppSettings.PILL_MIN.toFloat()
+            valueTo = AppSettings.PILL_MAX.toFloat()
             stepSize = 1f
         }
         binding.likeSizeSlider.apply {
@@ -115,8 +110,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.blurSlider.addOnChangeListener { _, _, _ -> save() }
         binding.dimSlider.addOnChangeListener { _, _, _ -> save() }
         binding.lightenSlider.addOnChangeListener { _, _, _ -> save() }
-        binding.playSizeSlider.addOnChangeListener { _, _, _ -> save() }
-        binding.skipSizeSlider.addOnChangeListener { _, _, _ -> save() }
+        binding.pillSizeSlider.addOnChangeListener { _, _, _ -> save() }
         binding.likeSizeSlider.addOnChangeListener { _, _, _ -> save() }
         binding.titleSizeSlider.addOnChangeListener { _, _, _ -> save() }
         binding.artistSizeSlider.addOnChangeListener { _, _, _ -> save() }
@@ -131,8 +125,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.blurSlider.value = settings.blurStrength.toFloat()
         binding.dimSlider.value = settings.backgroundDim.toFloat()
         binding.lightenSlider.value = settings.backgroundLighten.toFloat()
-        binding.playSizeSlider.value = settings.playPauseSizeDp.toFloat()
-        binding.skipSizeSlider.value = settings.skipSizeDp.toFloat()
+        binding.pillSizeSlider.value = settings.pillSizeDp.toFloat()
         binding.likeSizeSlider.value = settings.likeSizeDp.toFloat()
         binding.titleSizeSlider.value = settings.titleTextSizeSp.toFloat()
         binding.artistSizeSlider.value = settings.artistTextSizeSp.toFloat()
@@ -155,10 +148,8 @@ class SettingsActivity : AppCompatActivity() {
                 .coerceIn(AppSettings.DIM_MIN, AppSettings.DIM_MAX),
             backgroundLighten = binding.lightenSlider.value.roundToInt()
                 .coerceIn(AppSettings.LIGHTEN_MIN, AppSettings.LIGHTEN_MAX),
-            playPauseSizeDp = binding.playSizeSlider.value.roundToInt()
-                .coerceIn(AppSettings.PLAY_MIN, AppSettings.PLAY_MAX),
-            skipSizeDp = binding.skipSizeSlider.value.roundToInt()
-                .coerceIn(AppSettings.SKIP_MIN, AppSettings.SKIP_MAX),
+            pillSizeDp = binding.pillSizeSlider.value.roundToInt()
+                .coerceIn(AppSettings.PILL_MIN, AppSettings.PILL_MAX),
             likeSizeDp = binding.likeSizeSlider.value.roundToInt()
                 .coerceIn(AppSettings.LIKE_MIN, AppSettings.LIKE_MAX),
             titleTextSizeSp = binding.titleSizeSlider.value.roundToInt()
@@ -236,13 +227,9 @@ class SettingsActivity : AppCompatActivity() {
             R.string.settings_value_percent,
             binding.lightenSlider.value.roundToInt()
         )
-        binding.playSizeValue.text = getString(
+        binding.pillSizeValue.text = getString(
             R.string.settings_value_dp,
-            binding.playSizeSlider.value.roundToInt()
-        )
-        binding.skipSizeValue.text = getString(
-            R.string.settings_value_dp,
-            binding.skipSizeSlider.value.roundToInt()
+            binding.pillSizeSlider.value.roundToInt()
         )
         binding.likeSizeValue.text = getString(
             R.string.settings_value_dp,

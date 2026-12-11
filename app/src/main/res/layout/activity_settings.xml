@@ -272,7 +272,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
                     android:letterSpacing="0.08"
-                    android:text="@string/settings_buttons"
+                    android:text="@string/settings_controls"
                     android:textAllCaps="true"
                     android:textColor="@color/text_tertiary"
                     android:textSize="12sp" />
@@ -288,12 +288,12 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="@string/settings_play_size"
+                        android:text="@string/settings_pill_size"
                         android:textColor="@color/screen_primary"
                         android:textSize="15sp" />
 
                     <TextView
-                        android:id="@+id/playSizeValue"
+                        android:id="@+id/pillSizeValue"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textColor="@color/text_secondary"
@@ -301,40 +301,7 @@
                 </LinearLayout>
 
                 <com.google.android.material.slider.Slider
-                    android:id="@+id/playSizeSlider"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:haloColor="@color/slider_halo"
-                    app:thumbColor="@color/slider_thumb"
-                    app:tickVisible="false"
-                    app:trackColorActive="@color/slider_active"
-                    app:trackColorInactive="@color/slider_inactive" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/settings_skip_size"
-                        android:textColor="@color/screen_primary"
-                        android:textSize="15sp" />
-
-                    <TextView
-                        android:id="@+id/skipSizeValue"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/skipSizeSlider"
+                    android:id="@+id/pillSizeSlider"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     app:haloColor="@color/slider_halo"
