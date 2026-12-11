@@ -913,7 +913,15 @@ class MediaRepository private constructor(private val appContext: Context) {
             else -> snapshot?.isPlayingGuess == true
         }
         val directArtwork = resolveDirectArtwork(metadata)
-        val artwork = resolveArtwork(directArtwork, metadata, snapshot)
+        val isKion = selected.packageName == KION_PACKAGE
+        val kionPlaceholder = directArtwork != null &&
+            isKion &&
+            isKionPlaceholder(directArtwork)
+        val artwork = if (kionPlaceholder) {
+            null
+        } else {
+            resolveArtwork(directArtwork, metadata, snapshot, allowSnapshot = !isKion)
+        }
         val trackKey = buildString {
             append(selected.packageName)
             append('|')
@@ -923,7 +931,17 @@ class MediaRepository private constructor(private val appContext: Context) {
             append('|')
             append(album)
         }
-        val artworkKey = buildArtworkKey(trackKey, directArtwork, metadata, snapshot)
+        val artworkKey = if (kionPlaceholder) {
+            "$trackKey|kion-placeholder"
+        } else {
+            buildArtworkKey(
+                trackKey,
+                directArtwork,
+                metadata,
+                snapshot,
+                allowSnapshot = !isKion
+            )
+        }
 
         val canPlayPause = if (playback != null) {
             supportsAction(playback, PlaybackState.ACTION_PLAY_PAUSE) ||
@@ -1062,7 +1080,8 @@ class MediaRepository private constructor(private val appContext: Context) {
     private fun resolveArtwork(
         direct: Bitmap?,
         metadata: MediaMetadata?,
-        snapshot: NotificationSnapshot?
+        snapshot: NotificationSnapshot?,
+        allowSnapshot: Boolean = true
     ): Bitmap? {
         if (direct != null) return direct
 
@@ -1077,6 +1096,7 @@ class MediaRepository private constructor(private val appContext: Context) {
             // иконку приложения из large icon. Пусть будет наш placeholder.
             return null
         }
+        if (!allowSnapshot) return null
         return snapshot?.largeIcon
     }
 
@@ -1084,7 +1104,8 @@ class MediaRepository private constructor(private val appContext: Context) {
         trackKey: String,
         direct: Bitmap?,
         metadata: MediaMetadata?,
-        snapshot: NotificationSnapshot?
+        snapshot: NotificationSnapshot?,
+        allowSnapshot: Boolean = true
     ): String {
         if (direct != null) {
             return "$trackKey|direct:${artworkFingerprint(direct)}"
@@ -1099,17 +1120,47 @@ class MediaRepository private constructor(private val appContext: Context) {
                 else -> "$trackKey|uri-failed:$uri|$snapshotKey"
             }
         }
-        if (snapshot?.largeIcon != null) {
+        if (allowSnapshot && snapshot?.largeIcon != null) {
             return "$trackKey|snapshot:$snapshotKey"
         }
         return "$trackKey|none"
     }
 
-    /**
-     * KION отдаёт новый Bitmap при каждом обновлении metadata, даже если
-     * обложка не изменилась. Сравниваем содержимое по редкой сетке пикселей,
-     * чтобы не перезапускать fade/blur, но заметить placeholder -> обложка.
-     */
+    private fun isKionPlaceholder(bitmap: Bitmap): Boolean {
+        if (maxOf(bitmap.width, bitmap.height) > 200) return false
+        val stepX = (bitmap.width / 8).coerceAtLeast(1)
+        val stepY = (bitmap.height / 8).coerceAtLeast(1)
+        var minR = 255
+        var minG = 255
+        var minB = 255
+        var maxR = 0
+        var maxG = 0
+        var maxB = 0
+        try {
+            var y = 0
+            while (y < bitmap.height) {
+                var x = 0
+                while (x < bitmap.width) {
+                    val color = bitmap.getPixel(x, y)
+                    val r = (color shr 16) and 0xFF
+                    val g = (color shr 8) and 0xFF
+                    val b = color and 0xFF
+                    if (r < minR) minR = r
+                    if (r > maxR) maxR = r
+                    if (g < minG) minG = g
+                    if (g > maxG) maxG = g
+                    if (b < minB) minB = b
+                    if (b > maxB) maxB = b
+                    x += stepX
+                }
+                y += stepY
+            }
+        } catch (_: Exception) {
+            return false
+        }
+        return maxOf(maxR - minR, maxG - minG, maxB - minB) <= 20
+    }
+
     private fun artworkFingerprint(bitmap: Bitmap): Int {
         var hash = bitmap.width
         hash = hash * 31 + bitmap.height
