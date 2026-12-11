@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -23,6 +24,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.TextViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -174,9 +176,6 @@ class MainActivity : AppCompatActivity() {
             width = playIcon
             height = playIcon
         }
-        binding.controlsRow.updateLayoutParams {
-            height = max(dp(92), playSize + dp(16))
-        }
 
         val skipSize = dp(settings.skipSizeDp)
         val skipIcon = (skipSize * 0.6f).roundToInt()
@@ -188,6 +187,25 @@ class MainActivity : AppCompatActivity() {
             }
             button.setPadding(skipPadding, skipPadding, skipPadding, skipPadding)
         }
+
+        binding.controlsRow.updateLayoutParams {
+            height = max(playSize, skipSize) + dp(8)
+        }
+
+        val titleSize = settings.titleTextSizeSp
+            .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX)
+        val titleMin = (titleSize * 0.55f).roundToInt().coerceAtLeast(10)
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            binding.trackTitle,
+            titleMin,
+            titleSize,
+            1,
+            TypedValue.COMPLEX_UNIT_SP
+        )
+        binding.trackArtist.setTextSize(
+            TypedValue.COMPLEX_UNIT_SP,
+            settings.artistTextSizeSp.toFloat()
+        )
     }
 
     private fun applyInsets() {
@@ -294,7 +312,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateArtworkIfNeeded(state: PlayerUiState) {
-        val artworkChanged = state.trackKey != lastTrackKey || state.artwork !== lastArtwork
+        val artworkChanged = state.trackKey != lastTrackKey ||
+            (lastArtwork == null && state.artwork != null)
         if (!artworkChanged) return
         lastTrackKey = state.trackKey
         lastArtwork = state.artwork

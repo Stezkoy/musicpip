@@ -38,6 +38,9 @@
     <string name="settings_title">Settings</string>
     <string name="settings_back">Back</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="settings_fonts">Fonts</string>
+    <string name="settings_title_size">Song title</string>
+    <string name="settings_artist_size">Artist</string>
     <string name="settings_hide_artwork">Hide artwork</string>
     <string name="settings_blur">Background blur strength</string>
     <string name="settings_dim">Background dim</string>
@@ -49,4 +52,5 @@
     <string name="settings_hint">Changes are saved immediately. Go back to see the result.</string>
     <string name="settings_value_percent">%1$d%%</string>
     <string name="settings_value_dp">%1$d dp</string>
+    <string name="settings_value_sp">%1$d sp</string>
 </resources>

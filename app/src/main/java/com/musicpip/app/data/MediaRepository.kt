@@ -700,7 +700,6 @@ class MediaRepository private constructor(private val appContext: Context) {
             else -> snapshot?.isPlayingGuess == true
         }
         val artwork = resolveArtwork(metadata, snapshot)
-        val artUri = metadataArtUri(metadata)
         val trackKey = buildString {
             append(selected.packageName)
             append('|')
@@ -709,10 +708,6 @@ class MediaRepository private constructor(private val appContext: Context) {
             append(artist)
             append('|')
             append(album)
-            append('|')
-            append(duration)
-            append('|')
-            append(artUri.orEmpty())
         }
 
         val canPlayPause = if (playback != null) {

@@ -38,6 +38,9 @@
     <string name="settings_title">Настройки</string>
     <string name="settings_back">Назад</string>
     <string name="settings_appearance">Внешний вид</string>
+    <string name="settings_fonts">Шрифты</string>
+    <string name="settings_title_size">Название песни</string>
+    <string name="settings_artist_size">Артист</string>
     <string name="settings_hide_artwork">Скрывать обложку</string>
     <string name="settings_blur">Сила размытия фона</string>
     <string name="settings_dim">Затемнение фона</string>
@@ -49,4 +52,5 @@
     <string name="settings_hint">Изменения сохраняются сразу. Вернись назад, чтобы увидеть результат.</string>
     <string name="settings_value_percent">%1$d%%</string>
     <string name="settings_value_dp">%1$d dp</string>
+    <string name="settings_value_sp">%1$d sp</string>
 </resources>

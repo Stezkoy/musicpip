@@ -8,7 +8,9 @@ data class AppSettings(
     val backgroundDim: Int = 100,
     val playPauseSizeDp: Int = 72,
     val skipSizeDp: Int = 60,
-    val likeSizeDp: Int = 48
+    val likeSizeDp: Int = 48,
+    val titleTextSizeSp: Int = 26,
+    val artistTextSizeSp: Int = 16
 ) {
     companion object {
         const val BLUR_MIN = 0
@@ -30,6 +32,14 @@ data class AppSettings(
         const val LIKE_MIN = 32
         const val LIKE_MAX = 72
         const val LIKE_DEFAULT = 48
+
+        const val TITLE_MIN = 16
+        const val TITLE_MAX = 40
+        const val TITLE_DEFAULT = 26
+
+        const val ARTIST_MIN = 10
+        const val ARTIST_MAX = 28
+        const val ARTIST_DEFAULT = 16
     }
 }
 
@@ -42,6 +52,8 @@ object SettingsStore {
     private const val KEY_PLAY_SIZE = "settings_play_size"
     private const val KEY_SKIP_SIZE = "settings_skip_size"
     private const val KEY_LIKE_SIZE = "settings_like_size"
+    private const val KEY_TITLE_SIZE = "settings_title_size"
+    private const val KEY_ARTIST_SIZE = "settings_artist_size"
 
     fun read(context: Context): AppSettings {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -56,7 +68,11 @@ object SettingsStore {
             skipSizeDp = prefs.getInt(KEY_SKIP_SIZE, AppSettings.SKIP_DEFAULT)
                 .coerceIn(AppSettings.SKIP_MIN, AppSettings.SKIP_MAX),
             likeSizeDp = prefs.getInt(KEY_LIKE_SIZE, AppSettings.LIKE_DEFAULT)
-                .coerceIn(AppSettings.LIKE_MIN, AppSettings.LIKE_MAX)
+                .coerceIn(AppSettings.LIKE_MIN, AppSettings.LIKE_MAX),
+            titleTextSizeSp = prefs.getInt(KEY_TITLE_SIZE, AppSettings.TITLE_DEFAULT)
+                .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX),
+            artistTextSizeSp = prefs.getInt(KEY_ARTIST_SIZE, AppSettings.ARTIST_DEFAULT)
+                .coerceIn(AppSettings.ARTIST_MIN, AppSettings.ARTIST_MAX)
         )
     }
 
@@ -77,6 +93,14 @@ object SettingsStore {
             .putInt(
                 KEY_LIKE_SIZE,
                 settings.likeSizeDp.coerceIn(AppSettings.LIKE_MIN, AppSettings.LIKE_MAX)
+            )
+            .putInt(
+                KEY_TITLE_SIZE,
+                settings.titleTextSizeSp.coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX)
+            )
+            .putInt(
+                KEY_ARTIST_SIZE,
+                settings.artistTextSizeSp.coerceIn(AppSettings.ARTIST_MIN, AppSettings.ARTIST_MAX)
             )
             .apply()
     }
