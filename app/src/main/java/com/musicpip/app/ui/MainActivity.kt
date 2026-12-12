@@ -51,6 +51,11 @@ import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        private const val ARTWORK_WAIT_MS = 1_500L
+        private const val ARTWORK_FADE_MS = 200L
+    }
+
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
 
@@ -58,6 +63,17 @@ class MainActivity : AppCompatActivity() {
     private var backgroundGeneration = 0
     private var lastArtworkKey = ""
     private var lastArtwork: Bitmap? = null
+    private var pendingArtworkTrackKey: String? = null
+    private var overlayArtwork: Bitmap? = null
+    private var artworkFadeGeneration = 0
+    private val artworkTimeout = Runnable {
+        val state = lastState ?: return@Runnable
+        val pendingTrackKey = pendingArtworkTrackKey ?: return@Runnable
+        if (state.trackKey == pendingTrackKey && state.artwork == null) {
+            pendingArtworkTrackKey = null
+            showPlaceholder()
+        }
+    }
     private var lastHeaderKey = ""
     private var lastPositionText = ""
     private var lastDurationText = ""
@@ -101,8 +117,7 @@ class MainActivity : AppCompatActivity() {
             settings = latestSettings
             applySettingsToUi()
             lastState?.let { state ->
-                lastArtwork = null
-                lastArtworkKey = ""
+                resetArtworkTransition(clearArt = false)
                 render(state)
             }
         }
@@ -114,6 +129,13 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         viewModel.stop()
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (::binding.isInitialized) {
+            binding.artworkView.removeCallbacks(artworkTimeout)
+        }
+        super.onDestroy()
     }
 
     private fun maybeAutoCheckUpdates() {
@@ -420,8 +442,7 @@ class MainActivity : AppCompatActivity() {
         binding.permissionContainer.isVisible = !hasAccess
 
         if (!hasAccess) {
-            lastArtworkKey = ""
-            lastArtwork = null
+            resetArtworkTransition()
             clearBackground()
             return
         }
@@ -513,23 +534,123 @@ class MainActivity : AppCompatActivity() {
     private fun updateArtworkIfNeeded(state: PlayerUiState) {
         if (state.artworkKey == lastArtworkKey) return
         lastArtworkKey = state.artworkKey
-        val previousArtwork = lastArtwork
-        val bitmap = state.artwork
-        lastArtwork = bitmap
-        if (bitmap === previousArtwork) return
 
-        binding.artworkView.animate().cancel()
+        val bitmap = state.artwork
         if (bitmap != null) {
-            binding.artworkView.setImageBitmap(bitmap)
-            binding.artworkView.alpha = 0f
-            binding.artworkView.animate().alpha(1f).setDuration(220L).start()
-            binding.artPlaceholderIcon.isVisible = false
-            startBackgroundBlur(bitmap)
+            pendingArtworkTrackKey = null
+            binding.artworkView.removeCallbacks(artworkTimeout)
+            if (bitmap === lastArtwork) return
+            lastArtwork = bitmap
+            crossfadeArtwork(bitmap)
+            return
+        }
+
+        if (state.hasSession && lastArtwork != null) {
+            if (pendingArtworkTrackKey != state.trackKey) {
+                scheduleArtworkTimeout(state.trackKey)
+            }
+            return
+        }
+
+        pendingArtworkTrackKey = null
+        binding.artworkView.removeCallbacks(artworkTimeout)
+        lastArtwork = null
+        showPlaceholder()
+    }
+
+    private fun scheduleArtworkTimeout(trackKey: String) {
+        pendingArtworkTrackKey = trackKey
+        binding.artworkView.removeCallbacks(artworkTimeout)
+        binding.artworkView.postDelayed(artworkTimeout, ARTWORK_WAIT_MS)
+    }
+
+    private fun crossfadeArtwork(bitmap: Bitmap) {
+        binding.artworkView.animate().cancel()
+        binding.artworkView.alpha = 1f
+        commitOverlayToBase()
+        binding.artPlaceholderIcon.isVisible = false
+        val generation = ++artworkFadeGeneration
+        overlayArtwork = bitmap
+        binding.artworkOverlay.setImageBitmap(bitmap)
+        binding.artworkOverlay.alpha = 0f
+        binding.artworkOverlay.isVisible = true
+        binding.artworkOverlay.animate()
+            .alpha(1f)
+            .setDuration(ARTWORK_FADE_MS)
+            .withEndAction {
+                if (generation != artworkFadeGeneration) return@withEndAction
+                binding.artworkView.setImageBitmap(bitmap)
+                binding.artworkView.alpha = 1f
+                binding.artworkOverlay.isVisible = false
+                binding.artworkOverlay.alpha = 0f
+                binding.artworkOverlay.setImageDrawable(null)
+                overlayArtwork = null
+            }
+            .start()
+        startBackgroundBlur(bitmap)
+    }
+
+    private fun commitOverlayToBase() {
+        val pending = overlayArtwork
+        binding.artworkOverlay.animate().cancel()
+        if (pending != null &&
+            binding.artworkOverlay.isVisible &&
+            binding.artworkOverlay.alpha > 0f
+        ) {
+            binding.artworkView.setImageBitmap(pending)
+            binding.artworkView.alpha = 1f
+        }
+        binding.artworkOverlay.isVisible = false
+        binding.artworkOverlay.alpha = 0f
+        binding.artworkOverlay.setImageDrawable(null)
+        overlayArtwork = null
+    }
+
+    private fun showPlaceholder(fade: Boolean = true) {
+        binding.artworkView.removeCallbacks(artworkTimeout)
+        pendingArtworkTrackKey = null
+        commitOverlayToBase()
+        artworkFadeGeneration++
+        binding.artworkView.animate().cancel()
+        binding.artPlaceholderIcon.isVisible = true
+        val hadArtwork = lastArtwork != null || binding.artworkView.drawable != null
+        lastArtwork = null
+        if (fade && hadArtwork) {
+            binding.artworkView.animate()
+                .alpha(0f)
+                .setDuration(ARTWORK_FADE_MS)
+                .withEndAction {
+                    if (lastArtwork == null) {
+                        binding.artworkView.setImageDrawable(null)
+                        binding.artworkView.alpha = 1f
+                    }
+                }
+                .start()
+            clearBackground()
         } else {
             binding.artworkView.setImageDrawable(null)
-            binding.artPlaceholderIcon.isVisible = true
+            binding.artworkView.alpha = 1f
             clearBackground()
         }
+    }
+
+    private fun resetArtworkTransition(clearArt: Boolean = true) {
+        binding.artworkView.removeCallbacks(artworkTimeout)
+        pendingArtworkTrackKey = null
+        artworkFadeGeneration++
+        binding.artworkView.animate().cancel()
+        binding.artworkOverlay.animate().cancel()
+        binding.artworkOverlay.isVisible = false
+        binding.artworkOverlay.alpha = 0f
+        binding.artworkOverlay.setImageDrawable(null)
+        overlayArtwork = null
+        if (clearArt) {
+            binding.artworkView.setImageDrawable(null)
+            binding.artworkView.alpha = 1f
+            binding.artPlaceholderIcon.isVisible = true
+        }
+        lastArtworkKey = ""
+        lastArtwork = null
     }
 
     private fun startBackgroundBlur(bitmap: Bitmap) {
@@ -560,15 +681,15 @@ class MainActivity : AppCompatActivity() {
         }
         next.setImageBitmap(bitmap)
         next.alpha = 0f
-        next.animate().alpha(1f).setDuration(350L).start()
-        current?.animate()?.alpha(0f)?.setDuration(350L)?.start()
+        next.animate().alpha(1f).setDuration(250L).start()
+        current?.animate()?.alpha(0f)?.setDuration(250L)?.start()
         activeBackground = next
     }
 
     private fun clearBackground() {
         backgroundGeneration++
-        binding.backgroundA.animate().alpha(0f).setDuration(250L).start()
-        binding.backgroundB.animate().alpha(0f).setDuration(250L).start()
+        binding.backgroundA.animate().alpha(0f).setDuration(200L).start()
+        binding.backgroundB.animate().alpha(0f).setDuration(200L).start()
         activeBackground = null
     }
 

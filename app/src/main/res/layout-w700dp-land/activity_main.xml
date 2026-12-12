@@ -74,6 +74,16 @@
                     android:importantForAccessibility="no"
                     android:scaleType="centerCrop"
                     app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.MusicPip.Artwork" />
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/artworkOverlay"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0"
+                    android:importantForAccessibility="no"
+                    android:scaleType="centerCrop"
+                    android:visibility="invisible"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.MusicPip.Artwork" />
             </com.musicpip.app.ui.SquareLayout>
         </FrameLayout>
 
