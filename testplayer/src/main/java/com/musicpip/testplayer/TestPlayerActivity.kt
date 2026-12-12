@@ -37,6 +37,10 @@ class TestPlayerActivity : AppCompatActivity() {
         binding.playPause.setOnClickListener { TestPlayerController.playPause() }
         binding.next.setOnClickListener { TestPlayerController.next() }
         binding.like.setOnClickListener { TestPlayerController.toggleLike() }
+        binding.delayArt.isChecked = TestPlayerController.delayArtwork
+        binding.delayArt.setOnCheckedChangeListener { _, checked ->
+            TestPlayerController.delayArtwork = checked
+        }
         render()
     }
 

@@ -73,6 +73,9 @@ object TestPlayerController {
     private var positionMs = 0L
     private var liked = false
     private val artCache = HashMap<Int, Bitmap>()
+    var delayArtwork = false
+    private var artReady = true
+    private var delayedArtRunnable: Runnable? = null
 
     private val timer = object : Runnable {
         override fun run() {
@@ -162,7 +165,7 @@ object TestPlayerController {
         if (!initialized) return
         trackIndex = (trackIndex + 1) % tracks.size
         positionMs = 0L
-        updateMetadata()
+        applyMetadataForTrack()
         updateState()
         updateNotification()
         notifyUpdate()
@@ -172,7 +175,7 @@ object TestPlayerController {
         if (!initialized) return
         trackIndex = (trackIndex - 1 + tracks.size) % tracks.size
         positionMs = 0L
-        updateMetadata()
+        applyMetadataForTrack()
         updateState()
         updateNotification()
         notifyUpdate()
@@ -181,6 +184,8 @@ object TestPlayerController {
     fun toggleLike() {
         if (!initialized) return
         liked = !liked
+        cancelDelayedArt()
+        artReady = true
         updateMetadata()
         updateNotification()
         notifyUpdate()
@@ -190,6 +195,7 @@ object TestPlayerController {
         if (!initialized) return
         initialized = false
         handler.removeCallbacks(timer)
+        cancelDelayedArt()
         session?.isActive = false
         session?.release()
         session = null
@@ -228,20 +234,46 @@ object TestPlayerController {
         notifyUpdate()
     }
 
-    private fun updateMetadata() {
-        val art = artworkFor(trackIndex)
+    private fun applyMetadataForTrack() {
+        cancelDelayedArt()
+        if (!delayArtwork) {
+            artReady = true
+            updateMetadata()
+            return
+        }
+        artReady = false
+        updateMetadata(includeArt = false)
+        val runnable = Runnable {
+            delayedArtRunnable = null
+            artReady = true
+            updateMetadata()
+            updateNotification()
+            notifyUpdate()
+        }
+        delayedArtRunnable = runnable
+        handler.postDelayed(runnable, 1_000L)
+    }
+
+    private fun cancelDelayedArt() {
+        delayedArtRunnable?.let { handler.removeCallbacks(it) }
+        delayedArtRunnable = null
+    }
+
+    private fun updateMetadata(includeArt: Boolean = true) {
         val rating = Rating.newHeartRating(liked)
-        val metadata = MediaMetadata.Builder()
+        val builder = MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, currentTrack.title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, currentTrack.artist)
             .putString(MediaMetadata.METADATA_KEY_ALBUM, "MusicPIP Test Album")
             .putLong(MediaMetadata.METADATA_KEY_DURATION, currentTrack.durationMs)
-            .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
-            .putBitmap(MediaMetadata.METADATA_KEY_ART, art)
             .putRating(MediaMetadata.METADATA_KEY_USER_RATING, rating)
             .putRating(MediaMetadata.METADATA_KEY_RATING, rating)
-            .build()
-        session?.setMetadata(metadata)
+        if (includeArt) {
+            val art = artworkFor(trackIndex)
+            builder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
+            builder.putBitmap(MediaMetadata.METADATA_KEY_ART, art)
+        }
+        session?.setMetadata(builder.build())
     }
 
     private fun updateState() {
@@ -273,7 +305,7 @@ object TestPlayerController {
             .setSmallIcon(R.drawable.ic_note)
             .setContentTitle(currentTrack.title)
             .setContentText(currentTrack.artist)
-            .setLargeIcon(artworkFor(trackIndex))
+            .setLargeIcon(if (artReady) artworkFor(trackIndex) else null)
             .setContentIntent(contentPendingIntent())
             .setCategory(Notification.CATEGORY_TRANSPORT)
             .setVisibility(Notification.VISIBILITY_PUBLIC)

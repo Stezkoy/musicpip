@@ -103,6 +103,14 @@
         android:text="Like"
         android:textColor="#FFFFFFFF" />
 
+    <CheckBox
+        android:id="@+id/delayArt"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Delay artwork 1s"
+        android:textColor="#FFFFFFFF" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
