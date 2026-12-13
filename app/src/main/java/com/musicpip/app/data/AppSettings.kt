@@ -17,6 +17,7 @@ data class AppSettings(
     val visualizerRealSpectrum: Boolean = false,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.SOLID,
     val visualizerColorMode: VisualizerColorMode = VisualizerColorMode.COVER,
+    val visualizerMonoColor: Int = 0,
     val autoCheckUpdates: Boolean = true
 ) {
     companion object {
@@ -74,6 +75,7 @@ object SettingsStore {
     private const val KEY_VISUALIZER_REAL = "settings_visualizer_real"
     private const val KEY_VISUALIZER_STYLE = "settings_visualizer_style"
     private const val KEY_VISUALIZER_COLOR = "settings_visualizer_color"
+    private const val KEY_VISUALIZER_MONO_COLOR = "settings_visualizer_mono_color"
     private const val KEY_AUTO_UPDATE = "settings_auto_update"
     private const val KEY_LAST_UPDATE_CHECK = "settings_last_update_check"
 
@@ -110,6 +112,7 @@ object SettingsStore {
             visualizerColorMode = VisualizerColorMode.fromPref(
                 prefs.getString(KEY_VISUALIZER_COLOR, null)
             ),
+            visualizerMonoColor = prefs.getInt(KEY_VISUALIZER_MONO_COLOR, 0),
             autoCheckUpdates = prefs.getBoolean(KEY_AUTO_UPDATE, true)
         )
     }
@@ -160,6 +163,7 @@ object SettingsStore {
             .putBoolean(KEY_VISUALIZER_REAL, settings.visualizerRealSpectrum)
             .putString(KEY_VISUALIZER_STYLE, settings.visualizerStyle.prefValue)
             .putString(KEY_VISUALIZER_COLOR, settings.visualizerColorMode.prefValue)
+            .putInt(KEY_VISUALIZER_MONO_COLOR, settings.visualizerMonoColor)
             .putBoolean(KEY_AUTO_UPDATE, settings.autoCheckUpdates)
             .apply()
     }

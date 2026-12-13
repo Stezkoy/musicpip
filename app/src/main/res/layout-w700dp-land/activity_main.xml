@@ -33,6 +33,14 @@
         android:layout_height="match_parent"
         android:background="@drawable/bg_scrim" />
 
+    <com.musicpip.app.ui.VisualizerView
+        android:id="@+id/visualizerView"
+        android:layout_width="match_parent"
+        android:layout_height="88dp"
+        android:layout_gravity="bottom"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/contentContainer"
         android:layout_width="match_parent"
@@ -314,14 +322,6 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
-
-    <com.musicpip.app.ui.VisualizerView
-        android:id="@+id/visualizerView"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_gravity="bottom"
-        android:importantForAccessibility="no"
-        android:visibility="gone" />
 
     <ScrollView
         android:id="@+id/permissionContainer"

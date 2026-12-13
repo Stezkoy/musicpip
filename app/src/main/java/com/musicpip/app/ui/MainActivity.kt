@@ -58,9 +58,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val ARTWORK_WAIT_MS = 1_500L
-        private const val VISUALIZER_HEIGHT_DP = 56
-        private const val VISUALIZER_GAP_DP = 4
-        private const val VISUALIZER_SIDE_PADDING_DP = 12
+        private const val VISUALIZER_BOTTOM_GAP_DP = 8
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -318,6 +316,7 @@ class MainActivity : AppCompatActivity() {
         binding.controlsRow.updateLayoutParams {
             height = size + dp(8)
         }
+        updateVisualizerLayout()
         val screenWidthDp = resources.configuration.screenWidthDp.takeIf { it > 0 }
             ?: (resources.displayMetrics.widthPixels / resources.displayMetrics.density)
                 .roundToInt()
@@ -448,15 +447,7 @@ class MainActivity : AppCompatActivity() {
             insetTop = bars.top
             insetRight = bars.right
             insetBottom = bars.bottom
-            binding.visualizerView.updateLayoutParams {
-                height = dp(VISUALIZER_HEIGHT_DP) + bars.bottom
-            }
-            binding.visualizerView.setPadding(
-                dp(VISUALIZER_SIDE_PADDING_DP),
-                0,
-                dp(VISUALIZER_SIDE_PADDING_DP),
-                bars.bottom
-            )
+            updateVisualizerLayout()
             updateContentPadding()
             binding.permissionContainer.setPadding(
                 dp(24) + bars.left,
@@ -470,17 +461,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateContentPadding() {
-        val extra = if (binding.visualizerView.isVisible) {
-            dp(VISUALIZER_HEIGHT_DP) + dp(VISUALIZER_GAP_DP)
-        } else {
-            0
-        }
         binding.contentContainer.setPadding(
             dp(16) + insetLeft,
             dp(8) + insetTop,
             dp(16) + insetRight,
-            dp(8) + insetBottom + extra
+            dp(8) + insetBottom
         )
+    }
+
+    private fun updateVisualizerLayout() {
+        val controlsHeight = dp(settings.pillSizeDp) + dp(8)
+        binding.visualizerView.updateLayoutParams {
+            height = controlsHeight + dp(VISUALIZER_BOTTOM_GAP_DP) + insetBottom
+        }
+        binding.visualizerView.setPadding(0, 0, 0, insetBottom)
     }
 
     private fun render(state: PlayerUiState) {
@@ -917,7 +911,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun monoColors(): IntArray {
-        val base = ContextCompat.getColor(this, R.color.accent_primary)
+        val base = settings.visualizerMonoColor.takeIf { it != 0 }
+            ?: ContextCompat.getColor(this, R.color.accent_primary)
         return intArrayOf(withAlpha(base, 0x55), base, withAlpha(base, 0xFF))
     }
 

@@ -3,7 +3,11 @@ package com.musicpip.app.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.View
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -32,6 +36,18 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySettingsBinding
     private var bindingValues = false
     private var updateCheckRunning = false
+    private var monoColor = 0
+    private val monoColorOptions = intArrayOf(
+        0,
+        0xFFFF3B30.toInt(),
+        0xFFFF9500.toInt(),
+        0xFFFFD60A.toInt(),
+        0xFF34C759.toInt(),
+        0xFF32ADE6.toInt(),
+        0xFF007AFF.toInt(),
+        0xFFAF52DE.toInt(),
+        0xFFFFFFFF.toInt()
+    )
     private val recordAudioPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -60,6 +76,7 @@ class SettingsActivity : AppCompatActivity() {
         applyInsets()
         applyThemeSections()
         setupSliders()
+        setupMonoColorRow()
 
         binding.backButton.setOnClickListener {
             onBackPressedDispatcher.onBackPressed()
@@ -154,6 +171,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.visualizerSwitch.setOnCheckedChangeListener { _, checked ->
             if (!bindingValues) {
                 binding.realSpectrumSwitch.isVisible = checked
+                updateMonoRowVisibility()
                 save()
             }
         }
@@ -173,9 +191,73 @@ class SettingsActivity : AppCompatActivity() {
             if (!bindingValues) save()
         }
         binding.visualizerColorGroup.setOnCheckedStateChangeListener { _, _ ->
-            if (!bindingValues) save()
+            if (!bindingValues) {
+                updateMonoRowVisibility()
+                save()
+            }
         }
     }
+
+    private fun setupMonoColorRow() {
+        if (binding.monoColorRow.childCount > 0) return
+        for (color in monoColorOptions) {
+            val swatch = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+                    marginEnd = dp(8)
+                }
+                isClickable = true
+                isFocusable = true
+                contentDescription = if (color == 0) {
+                    getString(R.string.visualizer_color_accent)
+                } else {
+                    String.format("#%06X", color and 0xFFFFFF)
+                }
+                setOnClickListener {
+                    monoColor = color
+                    renderMonoSwatches()
+                    save()
+                }
+            }
+            binding.monoColorRow.addView(swatch)
+        }
+        renderMonoSwatches()
+    }
+
+    private fun renderMonoSwatches() {
+        if (binding.monoColorRow.childCount == 0) return
+        val accent = ContextCompat.getColor(this, R.color.accent_primary)
+        val idleStroke = ContextCompat.getColor(this, R.color.text_tertiary)
+        for (index in 0 until binding.monoColorRow.childCount) {
+            val option = monoColorOptions.getOrNull(index) ?: continue
+            val selected = monoColor == option
+            val fill = if (option == 0) accent else option
+            val brightness = (
+                Color.red(fill) * 299 +
+                    Color.green(fill) * 587 +
+                    Color.blue(fill) * 114
+                ) / 1000
+            val selectedStroke = if (brightness > 160) Color.BLACK else Color.WHITE
+            val drawable = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(fill)
+                setStroke(
+                    if (selected) dp(3) else dp(1),
+                    if (selected) selectedStroke else idleStroke
+                )
+            }
+            binding.monoColorRow.getChildAt(index).background = drawable
+        }
+        updateMonoRowVisibility()
+    }
+
+    private fun updateMonoRowVisibility() {
+        binding.monoColorRow.isVisible =
+            binding.visualizerSwitch.isChecked &&
+                checkedVisualizerColorMode() == VisualizerColorMode.MONO
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).roundToInt()
 
     private fun bind(settings: AppSettings) {
         bindingValues = true
@@ -196,6 +278,8 @@ class SettingsActivity : AppCompatActivity() {
             settings.visualizerRealSpectrum && hasRecordAudioPermission()
         binding.visualizerStyleGroup.check(visualizerStyleChipId(settings.visualizerStyle))
         binding.visualizerColorGroup.check(visualizerColorChipId(settings.visualizerColorMode))
+        monoColor = settings.visualizerMonoColor
+        renderMonoSwatches()
         binding.updateStatus.text = getString(
             R.string.settings_current_version,
             BuildConfig.VERSION_NAME
@@ -229,6 +313,7 @@ class SettingsActivity : AppCompatActivity() {
             visualizerRealSpectrum = binding.realSpectrumSwitch.isChecked,
             visualizerStyle = checkedVisualizerStyle(),
             visualizerColorMode = checkedVisualizerColorMode(),
+            visualizerMonoColor = monoColor,
             autoCheckUpdates = binding.autoUpdateSwitch.isChecked
         )
         SettingsStore.write(this, settings)
