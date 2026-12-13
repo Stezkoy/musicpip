@@ -216,10 +216,7 @@ class MainActivity : AppCompatActivity() {
                         } else {
                             viewModel.previous()
                         }
-                    } else if (!settings.showControls &&
-                        abs(dx) < dp(12) &&
-                        abs(dy) < dp(12)
-                    ) {
+                    } else if (abs(dx) < dp(12) && abs(dy) < dp(12)) {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         viewModel.playPause()
                     }
