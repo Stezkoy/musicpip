@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val ARTWORK_WAIT_MS = 1_500L
         private const val VISUALIZER_BOTTOM_GAP_DP = 8
+        private const val VISUALIZER_COMPACT_HEIGHT_DP = 56
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -215,6 +216,12 @@ class MainActivity : AppCompatActivity() {
                         } else {
                             viewModel.previous()
                         }
+                    } else if (!settings.showControls &&
+                        abs(dx) < dp(12) &&
+                        abs(dy) < dp(12)
+                    ) {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        viewModel.playPause()
                     }
                     true
                 }
@@ -461,19 +468,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateContentPadding() {
+        val extra = if (binding.visualizerView.isVisible && !settings.showControls) {
+            dp(VISUALIZER_COMPACT_HEIGHT_DP) + dp(VISUALIZER_BOTTOM_GAP_DP)
+        } else {
+            0
+        }
         binding.contentContainer.setPadding(
             dp(16) + insetLeft,
             dp(8) + insetTop,
             dp(16) + insetRight,
-            dp(8) + insetBottom
+            dp(8) + insetBottom + extra
         )
     }
 
     private fun updateVisualizerLayout() {
-        val controlsHeight = dp(settings.pillSizeDp) + dp(8)
-        binding.visualizerView.updateLayoutParams {
-            height = controlsHeight + dp(VISUALIZER_BOTTOM_GAP_DP) + insetBottom
+        val height = if (settings.showControls) {
+            val controlsHeight = dp(settings.pillSizeDp) + dp(8)
+            controlsHeight + dp(VISUALIZER_BOTTOM_GAP_DP) + insetBottom
+        } else {
+            dp(VISUALIZER_COMPACT_HEIGHT_DP) + insetBottom
         }
+        binding.visualizerView.updateLayoutParams { this.height = height }
         binding.visualizerView.setPadding(0, 0, 0, insetBottom)
     }
 
@@ -804,7 +819,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateControls(state: PlayerUiState) {
         val hasSession = state.hasSession
-        binding.controlsRow.isVisible = hasSession
+        binding.controlsRow.isVisible = hasSession && settings.showControls
         val canPlay = hasSession && state.canPlayPause
         val canPrevious = hasSession && state.canSkipPrevious
         val canNext = hasSession && state.canSkipNext
@@ -830,6 +845,7 @@ class MainActivity : AppCompatActivity() {
         val visible = settings.visualizerEnabled && state.hasSession
         if (binding.visualizerView.isVisible != visible) {
             binding.visualizerView.isVisible = visible
+            updateVisualizerLayout()
             updateContentPadding()
         }
         if (!visible) {
@@ -863,6 +879,11 @@ class MainActivity : AppCompatActivity() {
                     spectrumFallback = true
                     binding.visualizerView.setSimulated(true)
                     stopSpectrumSource()
+                    Toast.makeText(
+                        this@MainActivity,
+                        R.string.visualizer_real_unavailable,
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             )
             spectrumSource = source
@@ -886,7 +907,6 @@ class MainActivity : AppCompatActivity() {
         val colors = when (settings.visualizerColorMode) {
             VisualizerColorMode.COVER -> coverPalette ?: spectrumColors()
             VisualizerColorMode.SPECTRUM -> spectrumColors()
-            VisualizerColorMode.ACCENT -> accentColors()
             VisualizerColorMode.MONO -> monoColors()
         }
         binding.visualizerView.setColors(colors)
@@ -905,22 +925,10 @@ class MainActivity : AppCompatActivity() {
         0xFF34C759.toInt()
     )
 
-    private fun accentColors(): IntArray {
-        val base = ContextCompat.getColor(this, R.color.accent_primary)
-        return intArrayOf(adjustColor(base, 1.35f), base, adjustColor(base, 0.65f))
-    }
-
     private fun monoColors(): IntArray {
         val base = settings.visualizerMonoColor.takeIf { it != 0 }
             ?: ContextCompat.getColor(this, R.color.accent_primary)
         return intArrayOf(withAlpha(base, 0x55), base, withAlpha(base, 0xFF))
-    }
-
-    private fun adjustColor(color: Int, factor: Float): Int {
-        val hsv = FloatArray(3)
-        Color.colorToHSV(color, hsv)
-        hsv[2] = (hsv[2] * factor).coerceIn(0f, 1f)
-        return Color.HSVToColor(hsv)
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int =

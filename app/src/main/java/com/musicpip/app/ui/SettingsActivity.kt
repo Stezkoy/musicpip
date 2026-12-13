@@ -3,11 +3,8 @@ package com.musicpip.app.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.View
-import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -37,17 +34,6 @@ class SettingsActivity : AppCompatActivity() {
     private var bindingValues = false
     private var updateCheckRunning = false
     private var monoColor = 0
-    private val monoColorOptions = intArrayOf(
-        0,
-        0xFFFF3B30.toInt(),
-        0xFFFF9500.toInt(),
-        0xFFFFD60A.toInt(),
-        0xFF34C759.toInt(),
-        0xFF32ADE6.toInt(),
-        0xFF007AFF.toInt(),
-        0xFFAF52DE.toInt(),
-        0xFFFFFFFF.toInt()
-    )
     private val recordAudioPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -154,6 +140,12 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         binding.hideArtworkSwitch.setOnCheckedChangeListener { _, _ -> save() }
+        binding.showControlsSwitch.setOnCheckedChangeListener { _, checked ->
+            if (!bindingValues) {
+                binding.showControlsHint.isVisible = !checked
+                save()
+            }
+        }
         binding.blurSlider.addOnChangeListener { _, _, _ -> save() }
         binding.crossfadeSlider.addOnChangeListener { _, _, _ -> save() }
         binding.dimSlider.addOnChangeListener { _, _, _ -> save() }
@@ -171,12 +163,15 @@ class SettingsActivity : AppCompatActivity() {
         binding.visualizerSwitch.setOnCheckedChangeListener { _, checked ->
             if (!bindingValues) {
                 binding.realSpectrumSwitch.isVisible = checked
+                binding.realSpectrumHint.isVisible =
+                    checked && binding.realSpectrumSwitch.isChecked
                 updateMonoRowVisibility()
                 save()
             }
         }
         binding.realSpectrumSwitch.setOnCheckedChangeListener { _, checked ->
             if (bindingValues) return@setOnCheckedChangeListener
+            binding.realSpectrumHint.isVisible = checked
             if (!checked) {
                 save()
                 return@setOnCheckedChangeListener
@@ -199,56 +194,39 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setupMonoColorRow() {
-        if (binding.monoColorRow.childCount > 0) return
-        for (color in monoColorOptions) {
-            val swatch = View(this).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
-                    marginEnd = dp(8)
-                }
-                isClickable = true
-                isFocusable = true
-                contentDescription = if (color == 0) {
-                    getString(R.string.visualizer_color_accent)
-                } else {
-                    String.format("#%06X", color and 0xFFFFFF)
-                }
-                setOnClickListener {
-                    monoColor = color
-                    renderMonoSwatches()
-                    save()
-                }
-            }
-            binding.monoColorRow.addView(swatch)
-        }
+        binding.monoCustomSwatch.setOnClickListener { openMonoColorPicker() }
+        binding.monoColorValue.setOnClickListener { openMonoColorPicker() }
         renderMonoSwatches()
     }
 
-    private fun renderMonoSwatches() {
-        if (binding.monoColorRow.childCount == 0) return
-        val accent = ContextCompat.getColor(this, R.color.accent_primary)
-        val idleStroke = ContextCompat.getColor(this, R.color.text_tertiary)
-        for (index in 0 until binding.monoColorRow.childCount) {
-            val option = monoColorOptions.getOrNull(index) ?: continue
-            val selected = monoColor == option
-            val fill = if (option == 0) accent else option
-            val brightness = (
-                Color.red(fill) * 299 +
-                    Color.green(fill) * 587 +
-                    Color.blue(fill) * 114
-                ) / 1000
-            val selectedStroke = if (brightness > 160) Color.BLACK else Color.WHITE
-            val drawable = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(fill)
-                setStroke(
-                    if (selected) dp(3) else dp(1),
-                    if (selected) selectedStroke else idleStroke
-                )
-            }
-            binding.monoColorRow.getChildAt(index).background = drawable
+    private fun openMonoColorPicker() {
+        val initial = if (monoColor == 0) {
+            ContextCompat.getColor(this, R.color.accent_primary)
+        } else {
+            monoColor
         }
+        val dialog = ColorPickerDialog(this, initial) { color ->
+            monoColor = color
+            renderMonoSwatches()
+            save()
+        }
+        dialog.show()
+    }
+
+    private fun renderMonoSwatches() {
+        val accent = ContextCompat.getColor(this, R.color.accent_primary)
+        val current = if (monoColor == 0) accent else monoColor
+        binding.monoCustomSwatch.background = monoSwatchDrawable(current)
+        binding.monoColorValue.text = String.format("#%06X", current and 0xFFFFFF)
         updateMonoRowVisibility()
     }
+
+    private fun monoSwatchDrawable(fill: Int): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fill)
+            setStroke(dp(1), ContextCompat.getColor(this@SettingsActivity, R.color.text_tertiary))
+        }
 
     private fun updateMonoRowVisibility() {
         binding.monoColorRow.isVisible =
@@ -262,6 +240,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun bind(settings: AppSettings) {
         bindingValues = true
         binding.hideArtworkSwitch.isChecked = settings.hideArtwork
+        binding.showControlsSwitch.isChecked = settings.showControls
+        binding.showControlsHint.isVisible = !settings.showControls
         binding.blurSlider.value = settings.blurStrength.toFloat()
         binding.crossfadeSlider.value = settings.crossfadeMs.toFloat()
         binding.dimSlider.value = settings.backgroundDim.toFloat()
@@ -276,6 +256,8 @@ class SettingsActivity : AppCompatActivity() {
         binding.realSpectrumSwitch.isVisible = settings.visualizerEnabled
         binding.realSpectrumSwitch.isChecked =
             settings.visualizerRealSpectrum && hasRecordAudioPermission()
+        binding.realSpectrumHint.isVisible =
+            settings.visualizerEnabled && settings.visualizerRealSpectrum
         binding.visualizerStyleGroup.check(visualizerStyleChipId(settings.visualizerStyle))
         binding.visualizerColorGroup.check(visualizerColorChipId(settings.visualizerColorMode))
         monoColor = settings.visualizerMonoColor
@@ -292,6 +274,7 @@ class SettingsActivity : AppCompatActivity() {
         if (bindingValues) return
         val settings = AppSettings(
             hideArtwork = binding.hideArtworkSwitch.isChecked,
+            showControls = binding.showControlsSwitch.isChecked,
             blurStrength = binding.blurSlider.value.roundToInt()
                 .coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX),
             crossfadeMs = binding.crossfadeSlider.value.roundToInt()
@@ -354,14 +337,12 @@ class SettingsActivity : AppCompatActivity() {
     private fun visualizerColorChipId(mode: VisualizerColorMode): Int = when (mode) {
         VisualizerColorMode.COVER -> R.id.visualizerCoverChip
         VisualizerColorMode.SPECTRUM -> R.id.visualizerSpectrumChip
-        VisualizerColorMode.ACCENT -> R.id.visualizerAccentChip
         VisualizerColorMode.MONO -> R.id.visualizerMonoChip
     }
 
     private fun checkedVisualizerColorMode(): VisualizerColorMode =
         when (binding.visualizerColorGroup.checkedChipId) {
             R.id.visualizerSpectrumChip -> VisualizerColorMode.SPECTRUM
-            R.id.visualizerAccentChip -> VisualizerColorMode.ACCENT
             R.id.visualizerMonoChip -> VisualizerColorMode.MONO
             else -> VisualizerColorMode.COVER
         }

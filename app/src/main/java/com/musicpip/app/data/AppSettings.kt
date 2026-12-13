@@ -4,6 +4,7 @@ import android.content.Context
 
 data class AppSettings(
     val hideArtwork: Boolean = false,
+    val showControls: Boolean = true,
     val blurStrength: Int = 50,
     val crossfadeMs: Int = CROSSFADE_DEFAULT,
     val backgroundDim: Int = 100,
@@ -13,7 +14,7 @@ data class AppSettings(
     val controlStyle: ControlStyle = ControlStyle.SOLID,
     val titleTextSizeSp: Int = 26,
     val artistTextSizeSp: Int = 16,
-    val visualizerEnabled: Boolean = true,
+    val visualizerEnabled: Boolean = false,
     val visualizerRealSpectrum: Boolean = false,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.SOLID,
     val visualizerColorMode: VisualizerColorMode = VisualizerColorMode.COVER,
@@ -61,6 +62,7 @@ object SettingsStore {
 
     private const val PREFS = "musicpip"
     private const val KEY_HIDE_ARTWORK = "settings_hide_artwork"
+    private const val KEY_SHOW_CONTROLS = "settings_show_controls"
     private const val KEY_BLUR = "settings_blur"
     private const val KEY_CROSSFADE = "settings_crossfade"
     private const val KEY_DIM = "settings_dim"
@@ -83,6 +85,7 @@ object SettingsStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return AppSettings(
             hideArtwork = prefs.getBoolean(KEY_HIDE_ARTWORK, false),
+            showControls = prefs.getBoolean(KEY_SHOW_CONTROLS, true),
             blurStrength = prefs.getInt(KEY_BLUR, AppSettings.BLUR_DEFAULT)
                 .coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX),
             crossfadeMs = prefs.getInt(KEY_CROSSFADE, AppSettings.CROSSFADE_DEFAULT)
@@ -104,7 +107,7 @@ object SettingsStore {
                 .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX),
             artistTextSizeSp = prefs.getInt(KEY_ARTIST_SIZE, AppSettings.ARTIST_DEFAULT)
                 .coerceIn(AppSettings.ARTIST_MIN, AppSettings.ARTIST_MAX),
-            visualizerEnabled = prefs.getBoolean(KEY_VISUALIZER, true),
+            visualizerEnabled = prefs.getBoolean(KEY_VISUALIZER, false),
             visualizerRealSpectrum = prefs.getBoolean(KEY_VISUALIZER_REAL, false),
             visualizerStyle = VisualizerStyle.fromPref(
                 prefs.getString(KEY_VISUALIZER_STYLE, null)
@@ -132,6 +135,7 @@ object SettingsStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_HIDE_ARTWORK, settings.hideArtwork)
+            .putBoolean(KEY_SHOW_CONTROLS, settings.showControls)
             .putInt(KEY_BLUR, settings.blurStrength.coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX))
             .putInt(
                 KEY_CROSSFADE,
