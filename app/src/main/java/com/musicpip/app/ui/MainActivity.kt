@@ -1,9 +1,12 @@
 package com.musicpip.app.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -28,6 +31,7 @@ import androidx.core.widget.TextViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.palette.graphics.Palette
 import com.musicpip.app.R
 import com.musicpip.app.data.AppSettings
 import com.musicpip.app.data.ControlStyle
@@ -38,6 +42,7 @@ import com.musicpip.app.data.SettingsStore
 import com.musicpip.app.data.UpdateCheckResult
 import com.musicpip.app.data.UpdateChecker
 import com.musicpip.app.data.UpdateInfo
+import com.musicpip.app.data.VisualizerColorMode
 import com.musicpip.app.databinding.ActivityMainBinding
 import com.musicpip.app.util.BitmapUtils
 import com.musicpip.app.util.TimeUtils
@@ -53,6 +58,9 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val ARTWORK_WAIT_MS = 1_500L
+        private const val VISUALIZER_HEIGHT_DP = 56
+        private const val VISUALIZER_GAP_DP = 4
+        private const val VISUALIZER_SIDE_PADDING_DP = 12
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -82,6 +90,15 @@ class MainActivity : AppCompatActivity() {
     private var pendingUpdateInfo: UpdateInfo? = null
     private var swipeStartX = 0f
     private var swipeStartY = 0f
+    private var spectrumSource: AudioSpectrumSource? = null
+    private var spectrumFallback = false
+    private var paletteArtworkKey = ""
+    private var coverPalette: IntArray? = null
+    private var paletteGeneration = 0
+    private var insetLeft = 0
+    private var insetTop = 0
+    private var insetRight = 0
+    private var insetBottom = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         activeBackground = binding.backgroundB
+        binding.visualizerView.setSimulated(true)
 
         applySettingsToUi()
         applyInsets()
@@ -114,6 +132,7 @@ class MainActivity : AppCompatActivity() {
         val latestSettings = SettingsStore.read(this)
         if (latestSettings != settings) {
             settings = latestSettings
+            spectrumFallback = false
             applySettingsToUi()
             lastState?.let { state ->
                 resetArtworkTransition(clearArt = false)
@@ -127,10 +146,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         viewModel.stop()
+        stopSpectrumSource()
+        if (::binding.isInitialized) {
+            binding.visualizerView.setPlaying(false)
+        }
         super.onStop()
     }
 
     override fun onDestroy() {
+        stopSpectrumSource()
         if (::binding.isInitialized) {
             binding.artworkView.removeCallbacks(artworkTimeout)
         }
@@ -209,6 +233,9 @@ class MainActivity : AppCompatActivity() {
         }
         binding.scrim.alpha = backgroundAdjust / 100f
         binding.squareArt.isVisible = !settings.hideArtwork
+        binding.visualizerView.setStyle(settings.visualizerStyle)
+        applyVisualizerColors()
+        updateContentPadding()
 
         val likeSize = dp(settings.likeSizeDp)
         val topHeight = max(dp(48), likeSize)
@@ -417,12 +444,20 @@ class MainActivity : AppCompatActivity() {
                 WindowInsetsCompat.Type.systemBars() or
                     WindowInsetsCompat.Type.displayCutout()
             )
-            binding.contentContainer.setPadding(
-                dp(16) + bars.left,
-                dp(8) + bars.top,
-                dp(16) + bars.right,
-                dp(8) + bars.bottom
+            insetLeft = bars.left
+            insetTop = bars.top
+            insetRight = bars.right
+            insetBottom = bars.bottom
+            binding.visualizerView.updateLayoutParams {
+                height = dp(VISUALIZER_HEIGHT_DP) + bars.bottom
+            }
+            binding.visualizerView.setPadding(
+                dp(VISUALIZER_SIDE_PADDING_DP),
+                0,
+                dp(VISUALIZER_SIDE_PADDING_DP),
+                bars.bottom
             )
+            updateContentPadding()
             binding.permissionContainer.setPadding(
                 dp(24) + bars.left,
                 dp(24) + bars.top,
@@ -434,6 +469,20 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(binding.root)
     }
 
+    private fun updateContentPadding() {
+        val extra = if (binding.visualizerView.isVisible) {
+            dp(VISUALIZER_HEIGHT_DP) + dp(VISUALIZER_GAP_DP)
+        } else {
+            0
+        }
+        binding.contentContainer.setPadding(
+            dp(16) + insetLeft,
+            dp(8) + insetTop,
+            dp(16) + insetRight,
+            dp(8) + insetBottom + extra
+        )
+    }
+
     private fun render(state: PlayerUiState) {
         lastState = state
         val hasAccess = state.hasNotificationAccess
@@ -441,6 +490,9 @@ class MainActivity : AppCompatActivity() {
         binding.permissionContainer.isVisible = !hasAccess
 
         if (!hasAccess) {
+            binding.visualizerView.isVisible = false
+            stopSpectrumSource()
+            updateContentPadding()
             resetArtworkTransition()
             clearBackground(0)
             return
@@ -453,6 +505,7 @@ class MainActivity : AppCompatActivity() {
         updateArtworkIfNeeded(state)
         updateProgress(state)
         updateControls(state)
+        updateVisualizer(state)
     }
 
     private fun updateHeader(state: PlayerUiState) {
@@ -540,6 +593,9 @@ class MainActivity : AppCompatActivity() {
             binding.artworkView.removeCallbacks(artworkTimeout)
             if (bitmap === lastArtwork) return
             lastArtwork = bitmap
+            if (settings.visualizerColorMode == VisualizerColorMode.COVER) {
+                extractCoverPalette(bitmap, state.artworkKey)
+            }
             crossfadeArtwork(bitmap)
             return
         }
@@ -774,6 +830,168 @@ class MainActivity : AppCompatActivity() {
             binding.playPauseIcon.setImageResource(playIcon)
             binding.playPauseButton.contentDescription = playDescription
         }
+    }
+
+    private fun updateVisualizer(state: PlayerUiState) {
+        val visible = settings.visualizerEnabled && state.hasSession
+        if (binding.visualizerView.isVisible != visible) {
+            binding.visualizerView.isVisible = visible
+            updateContentPadding()
+        }
+        if (!visible) {
+            binding.visualizerView.setPlaying(false)
+            stopSpectrumSource()
+            return
+        }
+        binding.visualizerView.setPlaying(state.isPlaying)
+        if (!state.isPlaying) {
+            stopSpectrumSource()
+            return
+        }
+        updateSpectrumSource(true)
+    }
+
+    private fun updateSpectrumSource(playing: Boolean) {
+        val useReal = settings.visualizerRealSpectrum &&
+            !spectrumFallback &&
+            hasRecordAudioPermission()
+        if (!useReal) {
+            stopSpectrumSource()
+            binding.visualizerView.setSimulated(true)
+            return
+        }
+        if (spectrumSource == null) {
+            val source = AudioSpectrumSource(
+                this,
+                VisualizerView.BAR_COUNT,
+                { levels -> binding.visualizerView.setRealLevels(levels) },
+                {
+                    spectrumFallback = true
+                    binding.visualizerView.setSimulated(true)
+                    stopSpectrumSource()
+                }
+            )
+            spectrumSource = source
+            source.start()
+        }
+        spectrumSource?.setPlaying(playing)
+    }
+
+    private fun stopSpectrumSource() {
+        spectrumSource?.stop()
+        spectrumSource = null
+    }
+
+    private fun hasRecordAudioPermission(): Boolean =
+        ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+    private fun applyVisualizerColors() {
+        val colors = when (settings.visualizerColorMode) {
+            VisualizerColorMode.COVER -> coverPalette ?: spectrumColors()
+            VisualizerColorMode.SPECTRUM -> spectrumColors()
+            VisualizerColorMode.ACCENT -> accentColors()
+            VisualizerColorMode.MONO -> monoColors()
+        }
+        binding.visualizerView.setColors(colors)
+        if (settings.visualizerColorMode == VisualizerColorMode.COVER) {
+            val state = lastState
+            val bitmap = state?.artwork
+            if (bitmap != null && state.artworkKey != paletteArtworkKey) {
+                extractCoverPalette(bitmap, state.artworkKey)
+            }
+        }
+    }
+
+    private fun spectrumColors(): IntArray = intArrayOf(
+        0xFFFF3B30.toInt(),
+        0xFFFFD60A.toInt(),
+        0xFF34C759.toInt()
+    )
+
+    private fun accentColors(): IntArray {
+        val base = ContextCompat.getColor(this, R.color.accent_primary)
+        return intArrayOf(adjustColor(base, 1.35f), base, adjustColor(base, 0.65f))
+    }
+
+    private fun monoColors(): IntArray {
+        val base = ContextCompat.getColor(this, R.color.accent_primary)
+        return intArrayOf(withAlpha(base, 0x55), base, withAlpha(base, 0xFF))
+    }
+
+    private fun adjustColor(color: Int, factor: Float): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        hsv[2] = (hsv[2] * factor).coerceIn(0f, 1f)
+        return Color.HSVToColor(hsv)
+    }
+
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        (color and 0x00FFFFFF) or ((alpha and 0xFF) shl 24)
+
+    private fun extractCoverPalette(bitmap: Bitmap, artworkKey: String) {
+        if (artworkKey == paletteArtworkKey) return
+        paletteArtworkKey = artworkKey
+        val generation = ++paletteGeneration
+        lifecycleScope.launch {
+            val colors = withContext(Dispatchers.Default) { coverPaletteColors(bitmap) }
+            if (generation != paletteGeneration) return@launch
+            coverPalette = colors
+            if (settings.visualizerColorMode == VisualizerColorMode.COVER) {
+                applyVisualizerColors()
+            }
+        }
+    }
+
+    private fun coverPaletteColors(bitmap: Bitmap): IntArray {
+        val palette = Palette.from(bitmap).clearFilters().generate()
+        val swatches = listOfNotNull(
+            palette.vibrantSwatch,
+            palette.lightVibrantSwatch,
+            palette.darkVibrantSwatch,
+            palette.mutedSwatch,
+            palette.dominantSwatch
+        )
+        val colors = LinkedHashSet<Int>()
+        for (swatch in swatches) {
+            colors.add(swatch.rgb)
+            if (colors.size >= 3) break
+        }
+        val selected = colors.toIntArray()
+        if (selected.size < 2) {
+            val base = selected.firstOrNull() ?: return spectrumColors()
+            return expandPalette(base)
+        }
+        val result = if (selected.size == 2) {
+            val hsv = FloatArray(3)
+            Color.colorToHSV(selected[1], hsv)
+            hsv[2] = (hsv[2] * 1.25f).coerceIn(0f, 1f)
+            intArrayOf(selected[0], selected[1], Color.HSVToColor(hsv))
+        } else {
+            selected
+        }
+        val hsv = FloatArray(3)
+        var maxSaturation = 0f
+        for (color in result) {
+            Color.colorToHSV(color, hsv)
+            if (hsv[1] > maxSaturation) maxSaturation = hsv[1]
+        }
+        return if (maxSaturation < 0.12f) spectrumColors() else result
+    }
+
+    private fun expandPalette(base: Int): IntArray {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(base, hsv)
+        val dark = hsv.copyOf().also {
+            it[2] = (it[2] * 0.65f).coerceIn(0f, 1f)
+        }
+        val light = hsv.copyOf().also {
+            it[2] = (it[2] * 1.25f).coerceIn(0f, 1f)
+            it[1] = (it[1] * 0.85f).coerceIn(0f, 1f)
+        }
+        return intArrayOf(Color.HSVToColor(dark), base, Color.HSVToColor(light))
     }
 
     private fun showPlayerPopup() {

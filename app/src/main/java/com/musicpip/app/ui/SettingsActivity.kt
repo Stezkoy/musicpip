@@ -1,9 +1,13 @@
 package com.musicpip.app.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -13,6 +17,8 @@ import com.musicpip.app.R
 import com.musicpip.app.data.AppSettings
 import com.musicpip.app.data.ControlStyle
 import com.musicpip.app.data.SettingsStore
+import com.musicpip.app.data.VisualizerColorMode
+import com.musicpip.app.data.VisualizerStyle
 import com.musicpip.app.data.UpdateCheckResult
 import com.musicpip.app.data.UpdateChecker
 import com.musicpip.app.databinding.ActivitySettingsBinding
@@ -26,6 +32,24 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySettingsBinding
     private var bindingValues = false
     private var updateCheckRunning = false
+    private val recordAudioPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            binding.realSpectrumSwitch.isChecked = true
+            save()
+        } else {
+            bindingValues = true
+            binding.realSpectrumSwitch.isChecked = false
+            bindingValues = false
+            save()
+            Toast.makeText(
+                this,
+                R.string.settings_visualizer_permission_denied,
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,6 +151,30 @@ class SettingsActivity : AppCompatActivity() {
         binding.controlStyleGroup.setOnCheckedStateChangeListener { _, _ ->
             if (!bindingValues) save()
         }
+        binding.visualizerSwitch.setOnCheckedChangeListener { _, checked ->
+            if (!bindingValues) {
+                binding.realSpectrumSwitch.isVisible = checked
+                save()
+            }
+        }
+        binding.realSpectrumSwitch.setOnCheckedChangeListener { _, checked ->
+            if (bindingValues) return@setOnCheckedChangeListener
+            if (!checked) {
+                save()
+                return@setOnCheckedChangeListener
+            }
+            if (hasRecordAudioPermission()) {
+                save()
+            } else {
+                recordAudioPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+        binding.visualizerStyleGroup.setOnCheckedStateChangeListener { _, _ ->
+            if (!bindingValues) save()
+        }
+        binding.visualizerColorGroup.setOnCheckedStateChangeListener { _, _ ->
+            if (!bindingValues) save()
+        }
     }
 
     private fun bind(settings: AppSettings) {
@@ -142,6 +190,12 @@ class SettingsActivity : AppCompatActivity() {
         binding.artistSizeSlider.value = settings.artistTextSizeSp.toFloat()
         binding.autoUpdateSwitch.isChecked = settings.autoCheckUpdates
         binding.controlStyleGroup.check(styleChipId(settings.controlStyle))
+        binding.visualizerSwitch.isChecked = settings.visualizerEnabled
+        binding.realSpectrumSwitch.isVisible = settings.visualizerEnabled
+        binding.realSpectrumSwitch.isChecked =
+            settings.visualizerRealSpectrum && hasRecordAudioPermission()
+        binding.visualizerStyleGroup.check(visualizerStyleChipId(settings.visualizerStyle))
+        binding.visualizerColorGroup.check(visualizerColorChipId(settings.visualizerColorMode))
         binding.updateStatus.text = getString(
             R.string.settings_current_version,
             BuildConfig.VERSION_NAME
@@ -171,6 +225,10 @@ class SettingsActivity : AppCompatActivity() {
                 .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX),
             artistTextSizeSp = binding.artistSizeSlider.value.roundToInt()
                 .coerceIn(AppSettings.ARTIST_MIN, AppSettings.ARTIST_MAX),
+            visualizerEnabled = binding.visualizerSwitch.isChecked,
+            visualizerRealSpectrum = binding.realSpectrumSwitch.isChecked,
+            visualizerStyle = checkedVisualizerStyle(),
+            visualizerColorMode = checkedVisualizerColorMode(),
             autoCheckUpdates = binding.autoUpdateSwitch.isChecked
         )
         SettingsStore.write(this, settings)
@@ -192,6 +250,42 @@ class SettingsActivity : AppCompatActivity() {
         R.id.styleSquircleChip -> ControlStyle.SQUIRCLE
         else -> ControlStyle.SOLID
     }
+
+    private fun visualizerStyleChipId(style: VisualizerStyle): Int = when (style) {
+        VisualizerStyle.SOLID -> R.id.visualizerSolidChip
+        VisualizerStyle.LINES -> R.id.visualizerLinesChip
+        VisualizerStyle.SEGMENTS -> R.id.visualizerSegmentsChip
+        VisualizerStyle.DOTS -> R.id.visualizerDotsChip
+    }
+
+    private fun checkedVisualizerStyle(): VisualizerStyle =
+        when (binding.visualizerStyleGroup.checkedChipId) {
+            R.id.visualizerLinesChip -> VisualizerStyle.LINES
+            R.id.visualizerSegmentsChip -> VisualizerStyle.SEGMENTS
+            R.id.visualizerDotsChip -> VisualizerStyle.DOTS
+            else -> VisualizerStyle.SOLID
+        }
+
+    private fun visualizerColorChipId(mode: VisualizerColorMode): Int = when (mode) {
+        VisualizerColorMode.COVER -> R.id.visualizerCoverChip
+        VisualizerColorMode.SPECTRUM -> R.id.visualizerSpectrumChip
+        VisualizerColorMode.ACCENT -> R.id.visualizerAccentChip
+        VisualizerColorMode.MONO -> R.id.visualizerMonoChip
+    }
+
+    private fun checkedVisualizerColorMode(): VisualizerColorMode =
+        when (binding.visualizerColorGroup.checkedChipId) {
+            R.id.visualizerSpectrumChip -> VisualizerColorMode.SPECTRUM
+            R.id.visualizerAccentChip -> VisualizerColorMode.ACCENT
+            R.id.visualizerMonoChip -> VisualizerColorMode.MONO
+            else -> VisualizerColorMode.COVER
+        }
+
+    private fun hasRecordAudioPermission(): Boolean =
+        ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
 
     private fun checkForUpdates() {
         if (updateCheckRunning) return

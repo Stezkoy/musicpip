@@ -13,6 +13,10 @@ data class AppSettings(
     val controlStyle: ControlStyle = ControlStyle.SOLID,
     val titleTextSizeSp: Int = 26,
     val artistTextSizeSp: Int = 16,
+    val visualizerEnabled: Boolean = true,
+    val visualizerRealSpectrum: Boolean = false,
+    val visualizerStyle: VisualizerStyle = VisualizerStyle.SOLID,
+    val visualizerColorMode: VisualizerColorMode = VisualizerColorMode.COVER,
     val autoCheckUpdates: Boolean = true
 ) {
     companion object {
@@ -66,6 +70,10 @@ object SettingsStore {
     private const val KEY_CONTROL_STYLE = "settings_control_style"
     private const val KEY_TITLE_SIZE = "settings_title_size"
     private const val KEY_ARTIST_SIZE = "settings_artist_size"
+    private const val KEY_VISUALIZER = "settings_visualizer"
+    private const val KEY_VISUALIZER_REAL = "settings_visualizer_real"
+    private const val KEY_VISUALIZER_STYLE = "settings_visualizer_style"
+    private const val KEY_VISUALIZER_COLOR = "settings_visualizer_color"
     private const val KEY_AUTO_UPDATE = "settings_auto_update"
     private const val KEY_LAST_UPDATE_CHECK = "settings_last_update_check"
 
@@ -94,6 +102,14 @@ object SettingsStore {
                 .coerceIn(AppSettings.TITLE_MIN, AppSettings.TITLE_MAX),
             artistTextSizeSp = prefs.getInt(KEY_ARTIST_SIZE, AppSettings.ARTIST_DEFAULT)
                 .coerceIn(AppSettings.ARTIST_MIN, AppSettings.ARTIST_MAX),
+            visualizerEnabled = prefs.getBoolean(KEY_VISUALIZER, true),
+            visualizerRealSpectrum = prefs.getBoolean(KEY_VISUALIZER_REAL, false),
+            visualizerStyle = VisualizerStyle.fromPref(
+                prefs.getString(KEY_VISUALIZER_STYLE, null)
+            ),
+            visualizerColorMode = VisualizerColorMode.fromPref(
+                prefs.getString(KEY_VISUALIZER_COLOR, null)
+            ),
             autoCheckUpdates = prefs.getBoolean(KEY_AUTO_UPDATE, true)
         )
     }
@@ -140,6 +156,10 @@ object SettingsStore {
                 KEY_ARTIST_SIZE,
                 settings.artistTextSizeSp.coerceIn(AppSettings.ARTIST_MIN, AppSettings.ARTIST_MAX)
             )
+            .putBoolean(KEY_VISUALIZER, settings.visualizerEnabled)
+            .putBoolean(KEY_VISUALIZER_REAL, settings.visualizerRealSpectrum)
+            .putString(KEY_VISUALIZER_STYLE, settings.visualizerStyle.prefValue)
+            .putString(KEY_VISUALIZER_COLOR, settings.visualizerColorMode.prefValue)
             .putBoolean(KEY_AUTO_UPDATE, settings.autoCheckUpdates)
             .apply()
     }
