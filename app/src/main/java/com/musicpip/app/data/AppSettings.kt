@@ -5,6 +5,7 @@ import android.content.Context
 data class AppSettings(
     val hideArtwork: Boolean = false,
     val blurStrength: Int = 50,
+    val crossfadeMs: Int = CROSSFADE_DEFAULT,
     val backgroundDim: Int = 100,
     val backgroundLighten: Int = 100,
     val pillSizeDp: Int = 72,
@@ -18,6 +19,10 @@ data class AppSettings(
         const val BLUR_MIN = 0
         const val BLUR_MAX = 100
         const val BLUR_DEFAULT = 50
+
+        const val CROSSFADE_MIN = 0
+        const val CROSSFADE_MAX = 600
+        const val CROSSFADE_DEFAULT = 200
 
         const val DIM_MIN = 0
         const val DIM_MAX = 100
@@ -52,6 +57,7 @@ object SettingsStore {
     private const val PREFS = "musicpip"
     private const val KEY_HIDE_ARTWORK = "settings_hide_artwork"
     private const val KEY_BLUR = "settings_blur"
+    private const val KEY_CROSSFADE = "settings_crossfade"
     private const val KEY_DIM = "settings_dim"
     private const val KEY_LIGHTEN = "settings_lighten"
     private const val KEY_PILL_SIZE = "settings_pill_size"
@@ -69,6 +75,8 @@ object SettingsStore {
             hideArtwork = prefs.getBoolean(KEY_HIDE_ARTWORK, false),
             blurStrength = prefs.getInt(KEY_BLUR, AppSettings.BLUR_DEFAULT)
                 .coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX),
+            crossfadeMs = prefs.getInt(KEY_CROSSFADE, AppSettings.CROSSFADE_DEFAULT)
+                .coerceIn(AppSettings.CROSSFADE_MIN, AppSettings.CROSSFADE_MAX),
             backgroundDim = prefs.getInt(KEY_DIM, AppSettings.DIM_DEFAULT)
                 .coerceIn(AppSettings.DIM_MIN, AppSettings.DIM_MAX),
             backgroundLighten = prefs.getInt(KEY_LIGHTEN, AppSettings.LIGHTEN_DEFAULT)
@@ -106,6 +114,10 @@ object SettingsStore {
             .edit()
             .putBoolean(KEY_HIDE_ARTWORK, settings.hideArtwork)
             .putInt(KEY_BLUR, settings.blurStrength.coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX))
+            .putInt(
+                KEY_CROSSFADE,
+                settings.crossfadeMs.coerceIn(AppSettings.CROSSFADE_MIN, AppSettings.CROSSFADE_MAX)
+            )
             .putInt(KEY_DIM, settings.backgroundDim.coerceIn(AppSettings.DIM_MIN, AppSettings.DIM_MAX))
             .putInt(
                 KEY_LIGHTEN,

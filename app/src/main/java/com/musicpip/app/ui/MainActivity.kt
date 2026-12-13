@@ -53,7 +53,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val ARTWORK_WAIT_MS = 1_500L
-        private const val ARTWORK_FADE_MS = 200L
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -443,7 +442,7 @@ class MainActivity : AppCompatActivity() {
 
         if (!hasAccess) {
             resetArtworkTransition()
-            clearBackground()
+            clearBackground(0)
             return
         }
 
@@ -564,6 +563,9 @@ class MainActivity : AppCompatActivity() {
         binding.artworkView.postDelayed(artworkTimeout, ARTWORK_WAIT_MS)
     }
 
+    private fun artworkFadeDuration(): Int =
+        settings.crossfadeMs.coerceIn(AppSettings.CROSSFADE_MIN, AppSettings.CROSSFADE_MAX)
+
     private fun crossfadeArtwork(bitmap: Bitmap) {
         binding.artworkView.animate().cancel()
         binding.artworkView.alpha = 1f
@@ -574,20 +576,33 @@ class MainActivity : AppCompatActivity() {
         binding.artworkOverlay.setImageBitmap(bitmap)
         binding.artworkOverlay.alpha = 0f
         binding.artworkOverlay.isVisible = true
-        binding.artworkOverlay.animate()
-            .alpha(1f)
-            .setDuration(ARTWORK_FADE_MS)
-            .withEndAction {
-                if (generation != artworkFadeGeneration) return@withEndAction
-                binding.artworkView.setImageBitmap(bitmap)
-                binding.artworkView.alpha = 1f
-                binding.artworkOverlay.isVisible = false
-                binding.artworkOverlay.alpha = 0f
-                binding.artworkOverlay.setImageDrawable(null)
-                overlayArtwork = null
+        val duration = artworkFadeDuration()
+        prepareBackground(bitmap) { background ->
+            if (generation != artworkFadeGeneration) return@prepareBackground
+            if (duration <= 0) {
+                finishArtworkCrossfade(bitmap)
+                crossfadeBackground(background, 0)
+                return@prepareBackground
             }
-            .start()
-        startBackgroundBlur(bitmap)
+            binding.artworkOverlay.animate()
+                .alpha(1f)
+                .setDuration(duration.toLong())
+                .withEndAction {
+                    if (generation != artworkFadeGeneration) return@withEndAction
+                    finishArtworkCrossfade(bitmap)
+                }
+                .start()
+            crossfadeBackground(background, duration)
+        }
+    }
+
+    private fun finishArtworkCrossfade(bitmap: Bitmap) {
+        binding.artworkView.setImageBitmap(bitmap)
+        binding.artworkView.alpha = 1f
+        binding.artworkOverlay.isVisible = false
+        binding.artworkOverlay.alpha = 0f
+        binding.artworkOverlay.setImageDrawable(null)
+        overlayArtwork = null
     }
 
     private fun commitOverlayToBase() {
@@ -614,11 +629,12 @@ class MainActivity : AppCompatActivity() {
         binding.artworkView.animate().cancel()
         binding.artPlaceholderIcon.isVisible = true
         val hadArtwork = lastArtwork != null || binding.artworkView.drawable != null
+        val duration = artworkFadeDuration()
         lastArtwork = null
-        if (fade && hadArtwork) {
+        if (fade && hadArtwork && duration > 0) {
             binding.artworkView.animate()
                 .alpha(0f)
-                .setDuration(ARTWORK_FADE_MS)
+                .setDuration(duration.toLong())
                 .withEndAction {
                     if (lastArtwork == null) {
                         binding.artworkView.setImageDrawable(null)
@@ -626,11 +642,11 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 .start()
-            clearBackground()
+            clearBackground(duration)
         } else {
             binding.artworkView.setImageDrawable(null)
             binding.artworkView.alpha = 1f
-            clearBackground()
+            clearBackground(0)
         }
     }
 
@@ -653,12 +669,12 @@ class MainActivity : AppCompatActivity() {
         lastArtwork = null
     }
 
-    private fun startBackgroundBlur(bitmap: Bitmap) {
+    private fun prepareBackground(bitmap: Bitmap, onReady: (Bitmap) -> Unit) {
         backgroundGeneration++
         val generation = backgroundGeneration
-        val strength = settings.blurStrength.coerceIn(0, 100)
+        val strength = settings.blurStrength.coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX)
         if (strength == 0) {
-            crossfadeBackground(bitmap)
+            onReady(bitmap)
             return
         }
         val radius = (strength * 75 / 100).coerceAtLeast(1)
@@ -667,29 +683,46 @@ class MainActivity : AppCompatActivity() {
             val blurred = withContext(Dispatchers.Default) {
                 BitmapUtils.blur(bitmap, 768, radius, passes)
             }
-            if (generation != backgroundGeneration) return@launch
-            crossfadeBackground(blurred)
+            if (generation != backgroundGeneration) {
+                blurred.recycle()
+                return@launch
+            }
+            onReady(blurred)
         }
     }
 
-    private fun crossfadeBackground(bitmap: Bitmap) {
+    private fun crossfadeBackground(bitmap: Bitmap, durationMs: Int) {
         val current = activeBackground
         val next = if (current === binding.backgroundA) {
             binding.backgroundB
         } else {
             binding.backgroundA
         }
+        next.animate().cancel()
+        current?.animate()?.cancel()
         next.setImageBitmap(bitmap)
-        next.alpha = 0f
-        next.animate().alpha(1f).setDuration(250L).start()
-        current?.animate()?.alpha(0f)?.setDuration(250L)?.start()
+        if (durationMs <= 0) {
+            next.alpha = 1f
+            current?.alpha = 0f
+        } else {
+            next.alpha = 0f
+            next.animate().alpha(1f).setDuration(durationMs.toLong()).start()
+            current?.animate()?.alpha(0f)?.setDuration(durationMs.toLong())?.start()
+        }
         activeBackground = next
     }
 
-    private fun clearBackground() {
+    private fun clearBackground(durationMs: Int) {
         backgroundGeneration++
-        binding.backgroundA.animate().alpha(0f).setDuration(200L).start()
-        binding.backgroundB.animate().alpha(0f).setDuration(200L).start()
+        binding.backgroundA.animate().cancel()
+        binding.backgroundB.animate().cancel()
+        if (durationMs <= 0) {
+            binding.backgroundA.alpha = 0f
+            binding.backgroundB.alpha = 0f
+        } else {
+            binding.backgroundA.animate().alpha(0f).setDuration(durationMs.toLong()).start()
+            binding.backgroundB.animate().alpha(0f).setDuration(durationMs.toLong()).start()
+        }
         activeBackground = null
     }
 

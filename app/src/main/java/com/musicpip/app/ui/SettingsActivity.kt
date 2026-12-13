@@ -76,6 +76,11 @@ class SettingsActivity : AppCompatActivity() {
             valueTo = AppSettings.BLUR_MAX.toFloat()
             stepSize = 1f
         }
+        binding.crossfadeSlider.apply {
+            valueFrom = AppSettings.CROSSFADE_MIN.toFloat()
+            valueTo = AppSettings.CROSSFADE_MAX.toFloat()
+            stepSize = 1f
+        }
         binding.dimSlider.apply {
             valueFrom = AppSettings.DIM_MIN.toFloat()
             valueTo = AppSettings.DIM_MAX.toFloat()
@@ -109,6 +114,7 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.hideArtworkSwitch.setOnCheckedChangeListener { _, _ -> save() }
         binding.blurSlider.addOnChangeListener { _, _, _ -> save() }
+        binding.crossfadeSlider.addOnChangeListener { _, _, _ -> save() }
         binding.dimSlider.addOnChangeListener { _, _, _ -> save() }
         binding.lightenSlider.addOnChangeListener { _, _, _ -> save() }
         binding.pillSizeSlider.addOnChangeListener { _, _, _ -> save() }
@@ -127,6 +133,7 @@ class SettingsActivity : AppCompatActivity() {
         bindingValues = true
         binding.hideArtworkSwitch.isChecked = settings.hideArtwork
         binding.blurSlider.value = settings.blurStrength.toFloat()
+        binding.crossfadeSlider.value = settings.crossfadeMs.toFloat()
         binding.dimSlider.value = settings.backgroundDim.toFloat()
         binding.lightenSlider.value = settings.backgroundLighten.toFloat()
         binding.pillSizeSlider.value = settings.pillSizeDp.toFloat()
@@ -149,6 +156,8 @@ class SettingsActivity : AppCompatActivity() {
             hideArtwork = binding.hideArtworkSwitch.isChecked,
             blurStrength = binding.blurSlider.value.roundToInt()
                 .coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX),
+            crossfadeMs = binding.crossfadeSlider.value.roundToInt()
+                .coerceIn(AppSettings.CROSSFADE_MIN, AppSettings.CROSSFADE_MAX),
             backgroundDim = binding.dimSlider.value.roundToInt()
                 .coerceIn(AppSettings.DIM_MIN, AppSettings.DIM_MAX),
             backgroundLighten = binding.lightenSlider.value.roundToInt()
@@ -240,6 +249,10 @@ class SettingsActivity : AppCompatActivity() {
         binding.blurValue.text = getString(
             R.string.settings_value_percent,
             binding.blurSlider.value.roundToInt()
+        )
+        binding.crossfadeValue.text = getString(
+            R.string.settings_value_ms,
+            binding.crossfadeSlider.value.roundToInt()
         )
         binding.dimValue.text = getString(
             R.string.settings_value_percent,

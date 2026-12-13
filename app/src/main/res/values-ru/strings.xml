@@ -62,6 +62,7 @@
     <string name="settings_artist_size">Артист</string>
     <string name="settings_hide_artwork">Скрывать обложку</string>
     <string name="settings_blur">Сила размытия фона</string>
+    <string name="settings_crossfade">Кроссфейд обложки и фона</string>
     <string name="settings_dim">Затемнение фона</string>
     <string name="settings_lighten">Осветление фона</string>
     <string name="settings_controls">Управление</string>
@@ -76,6 +77,7 @@
     <string name="settings_reset">Сбросить настройки</string>
     <string name="settings_hint">Изменения сохраняются сразу. Вернись назад, чтобы увидеть результат.</string>
     <string name="settings_value_percent">%1$d%%</string>
+    <string name="settings_value_ms">%1$d мс</string>
     <string name="settings_value_dp">%1$d dp</string>
     <string name="settings_value_sp">%1$d sp</string>
 
