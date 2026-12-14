@@ -21,8 +21,8 @@ android {
         applicationId = "com.musicpip.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "0.4.1"
+        versionCode = 10
+        versionName = "0.4.2"
 
         vectorDrawables {
             useSupportLibrary = true
