@@ -956,15 +956,16 @@ class MainActivity : AppCompatActivity() {
         )
         val colors = LinkedHashSet<Int>()
         for (swatch in swatches) {
-            colors.add(swatch.rgb)
+            val rgb = swatch.rgb
+            if (!isUsableCoverColor(rgb)) continue
+            colors.add(rgb)
             if (colors.size >= 3) break
         }
         val selected = colors.toIntArray()
-        if (selected.size < 2) {
-            val base = selected.firstOrNull() ?: return spectrumColors()
-            return expandPalette(base)
-        }
-        val result = if (selected.size == 2) {
+        if (selected.isEmpty()) return spectrumColors()
+        val result = if (selected.size == 1) {
+            expandPalette(selected[0])
+        } else if (selected.size == 2) {
             val hsv = FloatArray(3)
             Color.colorToHSV(selected[1], hsv)
             hsv[2] = (hsv[2] * 1.25f).coerceIn(0f, 1f)
@@ -972,13 +973,19 @@ class MainActivity : AppCompatActivity() {
         } else {
             selected
         }
+        val usable = result.filter { isUsableCoverColor(it) }.distinct().toIntArray()
+        return if (usable.size >= 2) usable else spectrumColors()
+    }
+
+    private fun isUsableCoverColor(color: Int): Boolean {
         val hsv = FloatArray(3)
-        var maxSaturation = 0f
-        for (color in result) {
-            Color.colorToHSV(color, hsv)
-            if (hsv[1] > maxSaturation) maxSaturation = hsv[1]
-        }
-        return if (maxSaturation < 0.12f) spectrumColors() else result
+        Color.colorToHSV(color, hsv)
+        val value = hsv[2]
+        val saturation = hsv[1]
+        if (value < 0.12f) return false
+        if (saturation < 0.12f) return false
+        if (value > 0.92f && saturation < 0.22f) return false
+        return true
     }
 
     private fun expandPalette(base: Int): IntArray {
