@@ -86,7 +86,7 @@
     <string name="settings_lighten">Осветление фона</string>
     <string name="settings_controls">Управление</string>
     <string name="settings_show_controls">Показывать панель управления</string>
-    <string name="settings_show_controls_hint">Панель скрыта. Тап по обложке — play/pause, свайп влево/вправо — переключение треков.</string>
+    <string name="settings_show_controls_hint">Панель скрыта. Тап по обложке — воспроизведение / пауза, свайп влево/вправо — переключение треков.</string>
     <string name="settings_control_style">Стиль кнопок</string>
     <string name="control_style_solid">Акцент</string>
     <string name="control_style_tonal">Круги</string>
