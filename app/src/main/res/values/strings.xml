@@ -14,6 +14,7 @@
     <string name="player_yandex_radio">Yandex Radio</string>
     <string name="player_kion">Kion Music</string>
     <string name="player_zvuk">Zvuk</string>
+    <string name="player_murglar">Murglar</string>
     <string name="player_automatic">Automatic</string>
     <string name="player_current">Now: %1$s</string>
     <string name="player_not_installed">Not installed</string>
@@ -40,6 +41,10 @@
     <string name="empty_zvuk_subtitle">Start music in Zvuk</string>
     <string name="empty_zvuk_missing_title">Zvuk is not installed</string>
     <string name="empty_zvuk_missing_subtitle">Install it or choose Universal</string>
+    <string name="empty_murglar_title">Murglar is not playing</string>
+    <string name="empty_murglar_subtitle">Start music in Murglar</string>
+    <string name="empty_murglar_missing_title">Murglar is not installed</string>
+    <string name="empty_murglar_missing_subtitle">Install it or choose Universal</string>
 
     <string name="like">Like</string>
     <string name="unlike">Remove like</string>

@@ -75,7 +75,7 @@ class VisualizerView @JvmOverloads constructor(
     fun setPlaying(value: Boolean) {
         if (playing == value) return
         playing = value
-        if (value || hasLevels()) {
+        if (value || hasLevels() || hasPeaks()) {
             startAnimation()
         } else {
             stopAnimation()
@@ -158,6 +158,12 @@ class VisualizerView @JvmOverloads constructor(
                 } else {
                     0f
                 }
+            }
+        } else if (!playing) {
+            // Реальный FFT больше не приходит на паузе — отпускаем столбики к нулю,
+            // как в имитации, иначе они застывают на последнем кадре.
+            for (i in 0 until BAR_COUNT) {
+                targets[i] = 0f
             }
         }
         val dt = if (lastFrameNanos == 0L) {

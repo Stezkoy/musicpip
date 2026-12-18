@@ -36,5 +36,6 @@ data class PlayerUiState(
     val yandexRadioInstalled: Boolean = false,
     val kionInstalled: Boolean = false,
     val zvukInstalled: Boolean = false,
+    val murglarInstalled: Boolean = false,
     val playingSourceLabel: String? = null
 )

@@ -9,15 +9,21 @@ object ActionMatcher {
 
     private val exactLikeActions = setOf(
         "com.zvooq.openplay.custom_action_like",
-        "ru.mts.music.widget.action.like"
+        "ru.mts.music.widget.action.like",
+        "action_like"
     )
     private val exactDislikeActions = setOf(
         "com.zvooq.openplay.custom_action_dislike",
         "ru.mts.music.widget.action.dislike"
     )
+    // Murglar использует ACTION_DISLIKE как «убрать из своих», а не как дизлайк.
+    private val exactUndoLikeActions = setOf(
+        "action_dislike"
+    )
     private val likeKeywords = listOf(
         "like", "favorite", "favourite", "heart", "нрав", "лайк", "любим", "избран",
-        "thumbs up", "thumb up", "thumbsup", "палец вверх"
+        "thumbs up", "thumb up", "thumbsup", "палец вверх",
+        "добавить себе", "удалить из своих"
     )
     private val dislikeKeywords = listOf(
         "dislike", "thumbs down", "thumb down", "thumbsdown",
@@ -49,6 +55,8 @@ object ActionMatcher {
         return likeKeywords.any { text.contains(it) }
     }
 
+    fun isLikeAction(value: CharSequence?): Boolean = isLike(value) || isUndoLike(value)
+
     fun isLike(action: NotificationActionInfo): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             if (action.semanticAction == Notification.Action.SEMANTIC_ACTION_THUMBS_UP) return true
@@ -63,18 +71,22 @@ object ActionMatcher {
             text.contains("убрать лайк") ||
             text.contains("убрать отметку") ||
             text.contains("убрать из избранного") ||
+            text.contains("удалить из своих") ||
             text.contains("remove like") ||
             text.contains("remove from favorite") ||
             text.contains("remove from favourite")
     }
 
     fun isUndoLike(value: CharSequence?): Boolean {
+        val raw = value?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (raw in exactUndoLikeActions) return true
         if (!isLike(value)) return false
         val text = normalize(value)
         return text.contains("undo") ||
             text.contains("unlike") ||
             text.contains("remove") ||
             text.contains("убрать") ||
+            text.contains("удалить из своих") ||
             text.contains("отменить")
     }
 

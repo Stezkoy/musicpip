@@ -5,7 +5,8 @@ enum class PlayerMode(val prefValue: String) {
     YANDEX("yandex"),
     YANDEX_RADIO("yandex_radio"),
     KION("kion"),
-    ZVUK("zvuk");
+    ZVUK("zvuk"),
+    MURGLAR("murglar");
 
     companion object {
         fun fromPref(value: String?): PlayerMode =

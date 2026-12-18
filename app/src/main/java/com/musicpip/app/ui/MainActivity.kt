@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         private const val ARTWORK_WAIT_MS = 1_500L
         private const val VISUALIZER_BOTTOM_GAP_DP = 8
         private const val VISUALIZER_COMPACT_HEIGHT_DP = 56
+        private const val REAL_SPECTRUM_TOAST_INTERVAL_MS = 30_000L
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -91,6 +93,8 @@ class MainActivity : AppCompatActivity() {
     private var swipeStartY = 0f
     private var spectrumSource: AudioSpectrumSource? = null
     private var spectrumFallback = false
+    private var wasVisualizerPlaying = false
+    private var lastRealSpectrumToastAt = 0L
     private var paletteArtworkKey = ""
     private var coverPalette: IntArray? = null
     private var paletteGeneration = 0
@@ -129,14 +133,19 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         val latestSettings = SettingsStore.read(this)
-        if (latestSettings != settings) {
+        val settingsChanged = latestSettings != settings
+        if (settingsChanged) {
             settings = latestSettings
-            spectrumFallback = false
             applySettingsToUi()
+        }
+        spectrumFallback = false
+        if (settingsChanged) {
             lastState?.let { state ->
                 resetArtworkTransition(clearArt = false)
                 render(state)
             }
+        } else {
+            lastState?.let { updateVisualizer(it) }
         }
         viewModel.refreshAccess()
         showPendingUpdateIfResumed()
@@ -497,6 +506,7 @@ class MainActivity : AppCompatActivity() {
 
         if (!hasAccess) {
             binding.visualizerView.isVisible = false
+            wasVisualizerPlaying = false
             stopSpectrumSource()
             updateContentPadding()
             resetArtworkTransition()
@@ -846,10 +856,15 @@ class MainActivity : AppCompatActivity() {
             updateContentPadding()
         }
         if (!visible) {
+            wasVisualizerPlaying = false
             binding.visualizerView.setPlaying(false)
             stopSpectrumSource()
             return
         }
+        if (state.isPlaying && !wasVisualizerPlaying) {
+            spectrumFallback = false
+        }
+        wasVisualizerPlaying = state.isPlaying
         binding.visualizerView.setPlaying(state.isPlaying)
         if (!state.isPlaying) {
             stopSpectrumSource()
@@ -876,11 +891,15 @@ class MainActivity : AppCompatActivity() {
                     spectrumFallback = true
                     binding.visualizerView.setSimulated(true)
                     stopSpectrumSource()
-                    Toast.makeText(
-                        this@MainActivity,
-                        R.string.visualizer_real_unavailable,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastRealSpectrumToastAt >= REAL_SPECTRUM_TOAST_INTERVAL_MS) {
+                        lastRealSpectrumToastAt = now
+                        Toast.makeText(
+                            this@MainActivity,
+                            R.string.visualizer_real_unavailable,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             )
             spectrumSource = source

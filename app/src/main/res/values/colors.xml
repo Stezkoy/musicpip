@@ -16,9 +16,9 @@
     <color name="background_center">#FFECECF2</color>
     <color name="background_end">#FFE2E2EA</color>
 
-    <color name="scrim_start">#CCFFFFFF</color>
-    <color name="scrim_center">#33FFFFFF</color>
-    <color name="scrim_end">#B3FFFFFF</color>
+    <color name="scrim_start">#F2FFFFFF</color>
+    <color name="scrim_center">#D9FFFFFF</color>
+    <color name="scrim_end">#EBFFFFFF</color>
 
     <color name="progress_track">#33000000</color>
     <color name="progress_color">#FF17171B</color>

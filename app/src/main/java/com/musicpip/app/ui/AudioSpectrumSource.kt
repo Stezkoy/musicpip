@@ -23,17 +23,24 @@ class AudioSpectrumSource(
     private var playing = false
     private var stopped = true
     private var failed = false
-    private var lastNonZeroAt = 0L
+    private var hasSignal = false
+    private var attempt = 0
+    private var attemptStartedAt = 0L
     private val levels = FloatArray(barCount)
+
     private val checkRunnable = object : Runnable {
         override fun run() {
-            if (stopped || failed) return
-            if (playing && System.currentTimeMillis() - lastNonZeroAt > SILENCE_TIMEOUT_MS) {
-                fail()
+            if (stopped || failed || hasSignal || !playing) return
+            if (System.currentTimeMillis() - attemptStartedAt >= STARTUP_TIMEOUT_MS) {
+                handleAttemptFailure()
                 return
             }
             mainHandler.postDelayed(this, CHECK_INTERVAL_MS)
         }
+    }
+
+    private val retryRunnable = Runnable {
+        if (!stopped && !failed) openVisualizer()
     }
 
     fun start() {
@@ -47,6 +54,15 @@ class AudioSpectrumSource(
             return
         }
         stopped = false
+        attempt = 0
+        openVisualizer()
+    }
+
+    private fun openVisualizer() {
+        if (stopped || failed) return
+        releaseVisualizer()
+        hasSignal = false
+        mainHandler.removeCallbacks(checkRunnable)
         try {
             val maxSize = try {
                 Visualizer.getCaptureSizeRange().lastOrNull() ?: 1024
@@ -55,6 +71,7 @@ class AudioSpectrumSource(
             }
             val captureSize = 1024.coerceAtMost(maxSize)
             val instance = Visualizer(0)
+            visualizer = instance
             instance.captureSize = captureSize
             instance.setDataCaptureListener(
                 object : Visualizer.OnDataCaptureListener {
@@ -66,11 +83,11 @@ class AudioSpectrumSource(
                     }
 
                     override fun onFftDataCapture(
-                        visualizer: Visualizer?,
+                        source: Visualizer?,
                         fft: ByteArray?,
                         samplingRate: Int
                     ) {
-                        if (stopped || fft == null) return
+                        if (stopped || failed || fft == null || source !== visualizer) return
                         val computed = computeLevels(fft)
                         var nonZero = false
                         for (value in computed) {
@@ -79,9 +96,15 @@ class AudioSpectrumSource(
                                 break
                             }
                         }
-                        if (nonZero) lastNonZeroAt = System.currentTimeMillis()
+                        if (nonZero && !hasSignal) {
+                            hasSignal = true
+                            mainHandler.removeCallbacks(checkRunnable)
+                        }
+                        if (!hasSignal) return
                         mainHandler.post {
-                            if (!stopped) onLevels(computed)
+                            if (!stopped && !failed && source === visualizer) {
+                                onLevels(computed)
+                            }
                         }
                     }
                 },
@@ -90,24 +113,42 @@ class AudioSpectrumSource(
                 true
             )
             instance.enabled = true
-            visualizer = instance
-            lastNonZeroAt = System.currentTimeMillis()
-            mainHandler.postDelayed(checkRunnable, CHECK_INTERVAL_MS)
+            attemptStartedAt = System.currentTimeMillis()
+            if (playing) {
+                mainHandler.postDelayed(checkRunnable, CHECK_INTERVAL_MS)
+            }
         } catch (_: Exception) {
-            fail()
+            releaseVisualizer()
+            handleAttemptFailure()
         }
     }
 
+    private fun handleAttemptFailure() {
+        if (stopped || failed) return
+        mainHandler.removeCallbacks(checkRunnable)
+        releaseVisualizer()
+        attempt++
+        if (attempt >= MAX_ATTEMPTS) {
+            fail()
+            return
+        }
+        mainHandler.postDelayed(retryRunnable, RETRY_DELAY_MS)
+    }
+
     fun setPlaying(value: Boolean) {
+        if (playing == value) return
         playing = value
-        if (value) {
-            lastNonZeroAt = System.currentTimeMillis()
+        mainHandler.removeCallbacks(checkRunnable)
+        if (value && !stopped && !failed && visualizer != null && !hasSignal) {
+            attemptStartedAt = System.currentTimeMillis()
+            mainHandler.postDelayed(checkRunnable, CHECK_INTERVAL_MS)
         }
     }
 
     fun stop() {
         stopped = true
         mainHandler.removeCallbacks(checkRunnable)
+        mainHandler.removeCallbacks(retryRunnable)
         releaseVisualizer()
     }
 
@@ -116,6 +157,7 @@ class AudioSpectrumSource(
         failed = true
         stopped = true
         mainHandler.removeCallbacks(checkRunnable)
+        mainHandler.removeCallbacks(retryRunnable)
         releaseVisualizer()
         mainHandler.post(onUnavailable)
     }
@@ -163,7 +205,9 @@ class AudioSpectrumSource(
     }
 
     private companion object {
-        private const val SILENCE_TIMEOUT_MS = 2_000L
+        private const val STARTUP_TIMEOUT_MS = 3_000L
         private const val CHECK_INTERVAL_MS = 500L
+        private const val RETRY_DELAY_MS = 400L
+        private const val MAX_ATTEMPTS = 3
     }
 }

@@ -14,6 +14,7 @@
     <string name="player_yandex_radio">Яндекс Радио</string>
     <string name="player_kion">КИОН Музыка</string>
     <string name="player_zvuk">Звук</string>
+    <string name="player_murglar">Murglar</string>
     <string name="player_automatic">Автоматически</string>
     <string name="player_current">Сейчас: %1$s</string>
     <string name="player_not_installed">Не установлена</string>
@@ -40,6 +41,10 @@
     <string name="empty_zvuk_subtitle">Запустите музыку в Звуке</string>
     <string name="empty_zvuk_missing_title">Звук не установлен</string>
     <string name="empty_zvuk_missing_subtitle">Установите приложение или выберите «Универсальный»</string>
+    <string name="empty_murglar_title">Murglar не играет</string>
+    <string name="empty_murglar_subtitle">Запустите музыку в Murglar</string>
+    <string name="empty_murglar_missing_title">Murglar не установлен</string>
+    <string name="empty_murglar_missing_subtitle">Установите приложение или выберите «Универсальный»</string>
 
     <string name="like">Нравится</string>
     <string name="unlike">Убрать лайк</string>

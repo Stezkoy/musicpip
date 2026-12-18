@@ -52,6 +52,7 @@ class MediaRepository private constructor(private val appContext: Context) {
         const val YANDEX_RADIO_PACKAGE = "ru.yandex.mobile.fmradio"
         const val KION_PACKAGE = "ru.mts.music.android"
         const val ZVUK_PACKAGE = "com.zvooq.openplay"
+        const val MURGLAR_PACKAGE = "com.badmanners.murglar2"
         private const val PREFS = "musicpip"
         private const val KEY_MODE = "player_mode"
         private const val MODE_UNIVERSAL = "universal"
@@ -59,6 +60,7 @@ class MediaRepository private constructor(private val appContext: Context) {
         private const val MODE_YANDEX_RADIO = "yandex_radio"
         private const val MODE_KION = "kion"
         private const val MODE_ZVUK = "zvuk"
+        private const val MODE_MURGLAR = "murglar"
         private const val NOTIFICATION_DURATION_MIN_MS = 10_000L
         private const val ART_RETRY_MS = 5_000L
         private const val YANDEX_LIKE_STATE =
@@ -94,7 +96,8 @@ class MediaRepository private constructor(private val appContext: Context) {
             yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE),
             yandexRadioInstalled = appInfo.isInstalled(YANDEX_RADIO_PACKAGE),
             kionInstalled = appInfo.isInstalled(KION_PACKAGE),
-            zvukInstalled = appInfo.isInstalled(ZVUK_PACKAGE)
+            zvukInstalled = appInfo.isInstalled(ZVUK_PACKAGE),
+            murglarInstalled = appInfo.isInstalled(MURGLAR_PACKAGE)
         )
     )
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
@@ -251,7 +254,7 @@ class MediaRepository private constructor(private val appContext: Context) {
         val playback = source.playbackState
         val newLiked = current.likeState != LikeState.LIKED
         val likeActions = playback?.customActions.orEmpty().filter {
-            ActionMatcher.isLike(it.name) || ActionMatcher.isLike(it.action)
+            ActionMatcher.isLikeAction(it.name) || ActionMatcher.isLikeAction(it.action)
         }
         val undoAction = likeActions.firstOrNull {
             ActionMatcher.isUndoLike(it.name) || ActionMatcher.isUndoLike(it.action)
@@ -389,6 +392,14 @@ class MediaRepository private constructor(private val appContext: Context) {
                 installed = current.zvukInstalled,
                 selected = mode == PlayerMode.ZVUK,
                 notInstalledRes = R.string.player_not_installed_m
+            ),
+            modeOption(
+                id = MODE_MURGLAR,
+                packageName = MURGLAR_PACKAGE,
+                fallbackTitleRes = R.string.player_murglar,
+                installed = current.murglarInstalled,
+                selected = mode == PlayerMode.MURGLAR,
+                notInstalledRes = R.string.player_not_installed_m
             )
         )
         options += PlayerOptionData(
@@ -437,7 +448,8 @@ class MediaRepository private constructor(private val appContext: Context) {
             appendLine(
                 "Installed: yandex=${current.yandexInstalled} " +
                     "radio=${current.yandexRadioInstalled} " +
-                    "kion=${current.kionInstalled} zvuk=${current.zvukInstalled}"
+                    "kion=${current.kionInstalled} zvuk=${current.zvukInstalled} " +
+                    "murglar=${current.murglarInstalled}"
             )
             appendLine("Started: $started")
             appendLine("Selected: ${selectedSource?.packageName ?: "-"}")
@@ -718,6 +730,7 @@ class MediaRepository private constructor(private val appContext: Context) {
             PlayerMode.YANDEX_RADIO -> candidateList.firstOrNull { isYandexRadio(it) }
             PlayerMode.KION -> candidateList.firstOrNull { isKion(it) }
             PlayerMode.ZVUK -> candidateList.firstOrNull { isZvuk(it) }
+            PlayerMode.MURGLAR -> candidateList.firstOrNull { isMurglar(it) }
             PlayerMode.UNIVERSAL -> selectUniversal(candidateList, selectedSource)
         }
         selectedSource = selected
@@ -763,6 +776,7 @@ class MediaRepository private constructor(private val appContext: Context) {
         PlayerMode.YANDEX_RADIO -> YANDEX_RADIO_PACKAGE
         PlayerMode.KION -> KION_PACKAGE
         PlayerMode.ZVUK -> ZVUK_PACKAGE
+        PlayerMode.MURGLAR -> MURGLAR_PACKAGE
     }
 
     private fun modeNameRes(mode: PlayerMode): Int = when (mode) {
@@ -771,6 +785,7 @@ class MediaRepository private constructor(private val appContext: Context) {
         PlayerMode.YANDEX_RADIO -> R.string.player_yandex_radio
         PlayerMode.KION -> R.string.player_kion
         PlayerMode.ZVUK -> R.string.player_zvuk
+        PlayerMode.MURGLAR -> R.string.player_murglar
     }
 
     private fun isModeInstalled(mode: PlayerMode): Boolean =
@@ -801,6 +816,11 @@ class MediaRepository private constructor(private val appContext: Context) {
         } else {
             R.string.empty_zvuk_missing_title
         }
+        PlayerMode.MURGLAR -> if (installed) {
+            R.string.empty_murglar_title
+        } else {
+            R.string.empty_murglar_missing_title
+        }
     }
 
     private fun modeEmptySubtitleRes(mode: PlayerMode, installed: Boolean): Int = when (mode) {
@@ -825,6 +845,11 @@ class MediaRepository private constructor(private val appContext: Context) {
         } else {
             R.string.empty_zvuk_missing_subtitle
         }
+        PlayerMode.MURGLAR -> if (installed) {
+            R.string.empty_murglar_subtitle
+        } else {
+            R.string.empty_murglar_missing_subtitle
+        }
     }
 
     private fun buildState(selected: Source?, playingLabel: String?): PlayerUiState {
@@ -832,6 +857,7 @@ class MediaRepository private constructor(private val appContext: Context) {
         val yandexRadioInstalled = appInfo.isInstalled(YANDEX_RADIO_PACKAGE)
         val kionInstalled = appInfo.isInstalled(KION_PACKAGE)
         val zvukInstalled = appInfo.isInstalled(ZVUK_PACKAGE)
+        val murglarInstalled = appInfo.isInstalled(MURGLAR_PACKAGE)
         if (selected == null) {
             val installed = isModeInstalled(mode)
             val emptyTitle = appContext.getString(modeEmptyTitleRes(mode, installed))
@@ -878,6 +904,7 @@ class MediaRepository private constructor(private val appContext: Context) {
                 yandexRadioInstalled = yandexRadioInstalled,
                 kionInstalled = kionInstalled,
                 zvukInstalled = zvukInstalled,
+                murglarInstalled = murglarInstalled,
                 playingSourceLabel = playingLabel
             )
         }
@@ -1006,6 +1033,7 @@ class MediaRepository private constructor(private val appContext: Context) {
             yandexRadioInstalled = yandexRadioInstalled,
             kionInstalled = kionInstalled,
             zvukInstalled = zvukInstalled,
+            murglarInstalled = murglarInstalled,
             playingSourceLabel = playingLabel
         )
     }
@@ -1016,6 +1044,7 @@ class MediaRepository private constructor(private val appContext: Context) {
         snapshot: NotificationSnapshot?,
         trackKey: String
     ): LikeState {
+        if (mode == PlayerMode.UNIVERSAL) return LikeState.UNSUPPORTED
         val yandexLikeState = metadata?.getString(YANDEX_LIKE_STATE)
             ?.trim()
             ?.lowercase(Locale.ROOT)
@@ -1036,7 +1065,7 @@ class MediaRepository private constructor(private val appContext: Context) {
             null
         }
         val likeActions = playback?.customActions.orEmpty().filter {
-            ActionMatcher.isLike(it.name) || ActionMatcher.isLike(it.action)
+            ActionMatcher.isLikeAction(it.name) || ActionMatcher.isLikeAction(it.action)
         }
         val customAction = likeActions.firstOrNull()
         val undoLikeAction = likeActions.firstOrNull {
@@ -1285,6 +1314,12 @@ class MediaRepository private constructor(private val appContext: Context) {
         return label.contains("звук") || label.contains("zvuk")
     }
 
+    private fun isMurglar(source: Source): Boolean {
+        if (source.packageName == MURGLAR_PACKAGE) return true
+        val label = source.label.lowercase(Locale.ROOT)
+        return label.contains("murglar")
+    }
+
     private fun updateTicker(state: PlayerUiState) {
         val shouldTick = started &&
             state.hasSession &&
@@ -1332,7 +1367,8 @@ class MediaRepository private constructor(private val appContext: Context) {
             yandexInstalled = appInfo.isInstalled(YANDEX_PACKAGE),
             yandexRadioInstalled = appInfo.isInstalled(YANDEX_RADIO_PACKAGE),
             kionInstalled = appInfo.isInstalled(KION_PACKAGE),
-            zvukInstalled = appInfo.isInstalled(ZVUK_PACKAGE)
+            zvukInstalled = appInfo.isInstalled(ZVUK_PACKAGE),
+            murglarInstalled = appInfo.isInstalled(MURGLAR_PACKAGE)
         )
     }
 
