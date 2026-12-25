@@ -799,7 +799,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateProgress(state: PlayerUiState) {
-        val visible = state.hasSession && state.durationMs > 0L
+        val visible = state.hasSession && state.durationMs > 0L && !settings.hideProgress
         binding.progressRow.isVisible = visible
         if (!visible) return
 

@@ -37,5 +37,6 @@ data class PlayerUiState(
     val kionInstalled: Boolean = false,
     val zvukInstalled: Boolean = false,
     val murglarInstalled: Boolean = false,
+    val vkMusicInstalled: Boolean = false,
     val playingSourceLabel: String? = null
 )

@@ -4,7 +4,8 @@ enum class VisualizerStyle(val prefValue: String) {
     SOLID("solid"),
     LINES("lines"),
     SEGMENTS("segments"),
-    DOTS("dots");
+    DOTS("dots"),
+    LINE("line");
 
     companion object {
         fun fromPref(value: String?): VisualizerStyle =

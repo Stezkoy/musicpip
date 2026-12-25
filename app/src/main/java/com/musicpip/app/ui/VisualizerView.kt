@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.Choreographer
@@ -30,11 +31,14 @@ class VisualizerView @JvmOverloads constructor(
         private const val PEAK_DECAY = 0.008f
         private const val SEGMENT_COUNT = 12
         private const val DOT_COUNT = 10
+        private const val LINE_STROKE_DP = 2.2f
     }
 
     private val density = resources.displayMetrics.density
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val capPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val linePath = Path()
     private val levels = FloatArray(BAR_COUNT)
     private val targets = FloatArray(BAR_COUNT)
     private val peaks = FloatArray(BAR_COUNT)
@@ -69,6 +73,10 @@ class VisualizerView @JvmOverloads constructor(
     init {
         barPaint.style = Paint.Style.FILL
         capPaint.style = Paint.Style.FILL
+        linePaint.style = Paint.Style.STROKE
+        linePaint.strokeCap = Paint.Cap.ROUND
+        linePaint.strokeJoin = Paint.Join.ROUND
+        linePaint.strokeWidth = LINE_STROKE_DP * density
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
@@ -200,6 +208,7 @@ class VisualizerView @JvmOverloads constructor(
         )
         barPaint.shader = shader
         capPaint.shader = shader
+        linePaint.shader = shader
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -216,6 +225,10 @@ class VisualizerView @JvmOverloads constructor(
         val bottom = (height - paddingBottom).toFloat()
         val top = paddingTop.toFloat()
         val usable = (bottom - top - capGap - capHeight).coerceAtLeast(1f)
+        if (style == VisualizerStyle.LINE) {
+            drawLineStyle(canvas, left, bottom, usable)
+            return
+        }
         val step = barWidth + barGap
         for (i in 0 until BAR_COUNT) {
             val x = left + i * step
@@ -267,6 +280,7 @@ class VisualizerView @JvmOverloads constructor(
                         canvas.drawCircle(centerX, centerY, radius, barPaint)
                     }
                 }
+                VisualizerStyle.LINE -> Unit
             }
             if (style != VisualizerStyle.DOTS) {
                 val peak = peaks[i].coerceIn(0f, 1f)
@@ -287,6 +301,30 @@ class VisualizerView @JvmOverloads constructor(
                 }
             }
         }
+    }
+
+    private fun drawLineStyle(canvas: Canvas, left: Float, bottom: Float, usable: Float) {
+        var maxLevel = 0f
+        for (i in 0 until BAR_COUNT) {
+            if (levels[i] > maxLevel) maxLevel = levels[i]
+        }
+        if (maxLevel <= 0.01f) return
+        val right = (width - paddingRight).toFloat()
+        val span = (right - left).coerceAtLeast(1f)
+        val strokeHalf = linePaint.strokeWidth / 2f
+        val baseline = bottom - strokeHalf
+        val height = (usable - strokeHalf).coerceAtLeast(1f)
+        linePath.reset()
+        for (i in 0 until BAR_COUNT) {
+            val x = left + span * i / (BAR_COUNT - 1)
+            val y = baseline - levels[i].coerceIn(0f, 1f) * height
+            if (i == 0) {
+                linePath.moveTo(x, y)
+            } else {
+                linePath.lineTo(x, y)
+            }
+        }
+        canvas.drawPath(linePath, linePaint)
     }
 
     override fun onAttachedToWindow() {

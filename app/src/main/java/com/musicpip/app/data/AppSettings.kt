@@ -4,6 +4,7 @@ import android.content.Context
 
 data class AppSettings(
     val hideArtwork: Boolean = false,
+    val hideProgress: Boolean = false,
     val showControls: Boolean = true,
     val blurStrength: Int = 50,
     val crossfadeMs: Int = CROSSFADE_DEFAULT,
@@ -62,6 +63,7 @@ object SettingsStore {
 
     private const val PREFS = "musicpip"
     private const val KEY_HIDE_ARTWORK = "settings_hide_artwork"
+    private const val KEY_HIDE_PROGRESS = "settings_hide_progress"
     private const val KEY_SHOW_CONTROLS = "settings_show_controls"
     private const val KEY_BLUR = "settings_blur"
     private const val KEY_CROSSFADE = "settings_crossfade"
@@ -85,6 +87,7 @@ object SettingsStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return AppSettings(
             hideArtwork = prefs.getBoolean(KEY_HIDE_ARTWORK, false),
+            hideProgress = prefs.getBoolean(KEY_HIDE_PROGRESS, false),
             showControls = prefs.getBoolean(KEY_SHOW_CONTROLS, true),
             blurStrength = prefs.getInt(KEY_BLUR, AppSettings.BLUR_DEFAULT)
                 .coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX),
@@ -135,6 +138,7 @@ object SettingsStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_HIDE_ARTWORK, settings.hideArtwork)
+            .putBoolean(KEY_HIDE_PROGRESS, settings.hideProgress)
             .putBoolean(KEY_SHOW_CONTROLS, settings.showControls)
             .putInt(KEY_BLUR, settings.blurStrength.coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX))
             .putInt(

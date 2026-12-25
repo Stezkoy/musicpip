@@ -140,6 +140,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         binding.hideArtworkSwitch.setOnCheckedChangeListener { _, _ -> save() }
+        binding.hideProgressSwitch.setOnCheckedChangeListener { _, _ -> save() }
         binding.showControlsSwitch.setOnCheckedChangeListener { _, checked ->
             if (!bindingValues) {
                 binding.showControlsHint.isVisible = !checked
@@ -240,6 +241,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun bind(settings: AppSettings) {
         bindingValues = true
         binding.hideArtworkSwitch.isChecked = settings.hideArtwork
+        binding.hideProgressSwitch.isChecked = settings.hideProgress
         binding.showControlsSwitch.isChecked = settings.showControls
         binding.showControlsHint.isVisible = !settings.showControls
         binding.blurSlider.value = settings.blurStrength.toFloat()
@@ -274,6 +276,7 @@ class SettingsActivity : AppCompatActivity() {
         if (bindingValues) return
         val settings = AppSettings(
             hideArtwork = binding.hideArtworkSwitch.isChecked,
+            hideProgress = binding.hideProgressSwitch.isChecked,
             showControls = binding.showControlsSwitch.isChecked,
             blurStrength = binding.blurSlider.value.roundToInt()
                 .coerceIn(AppSettings.BLUR_MIN, AppSettings.BLUR_MAX),
@@ -324,6 +327,7 @@ class SettingsActivity : AppCompatActivity() {
         VisualizerStyle.LINES -> R.id.visualizerLinesChip
         VisualizerStyle.SEGMENTS -> R.id.visualizerSegmentsChip
         VisualizerStyle.DOTS -> R.id.visualizerDotsChip
+        VisualizerStyle.LINE -> R.id.visualizerLineChip
     }
 
     private fun checkedVisualizerStyle(): VisualizerStyle =
@@ -331,6 +335,7 @@ class SettingsActivity : AppCompatActivity() {
             R.id.visualizerLinesChip -> VisualizerStyle.LINES
             R.id.visualizerSegmentsChip -> VisualizerStyle.SEGMENTS
             R.id.visualizerDotsChip -> VisualizerStyle.DOTS
+            R.id.visualizerLineChip -> VisualizerStyle.LINE
             else -> VisualizerStyle.SOLID
         }
 

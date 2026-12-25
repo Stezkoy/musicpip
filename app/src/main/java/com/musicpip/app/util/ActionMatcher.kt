@@ -72,6 +72,7 @@ object ActionMatcher {
             text.contains("убрать отметку") ||
             text.contains("убрать из избранного") ||
             text.contains("удалить из своих") ||
+            text.contains("removelike") ||
             text.contains("remove like") ||
             text.contains("remove from favorite") ||
             text.contains("remove from favourite")
